@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>김민수 | 소프트웨어 개발자</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="profile.css">
+</head>
+<body>
+  <!-- 마우스를 따라다니는 은은한 빛 -->
+  <div class="spotlight" id="spotlight"></div>
+
+  <div class="layout">
+    <!-- ===== 왼쪽: 고정 영역 ===== -->
+    <header class="side">
+      <div>
+        <img src="P.png" alt="김민수 프로필 캐릭터" class="avatar">
+        <h1 class="name"><a href="#">김민수</a></h1>
+        <h2 class="role">소프트웨어 개발자</h2>
+        <p class="tagline">기술은 사람을 위해 존재한다는 믿음으로,<br>사용자에게 가치 있는 서비스를 만듭니다.</p>
+
+        <nav class="nav" aria-label="섹션 이동">
+          <ul>
+            <li><a href="#about" class="nav-link"><span class="nav-line"></span><span class="nav-text">소개</span></a></li>
+            <li><a href="#personality" class="nav-link"><span class="nav-line"></span><span class="nav-text">장단점</span></a></li>
+            <li><a href="#experience" class="nav-link"><span class="nav-line"></span><span class="nav-text">경험</span></a></li>
+            <li><a href="#vision" class="nav-link"><span class="nav-line"></span><span class="nav-text">포부</span></a></li>
+          </ul>
+        </nav>
+      </div>
+
+      <p class="side-motto">“기술은 사람을 위해 존재한다”</p>
+    </header>
+
+    <!-- ===== 오른쪽: 스크롤 영역 ===== -->
+    <main class="content">
+
+      <!-- 소개 -->
+      <section id="about" class="section" aria-label="소개">
+        <div class="section-head"><h2>소개</h2></div>
+        <p>
+          안녕하세요. 사용자에게 <em>가치 있는 서비스</em>를 제공하고 싶은 개발자 김민수입니다.
+          대학에서 컴퓨터공학을 전공하며 프로그래밍의 기초를 다졌고, 졸업 후 2년간
+          <em>스타트업에서 웹 개발</em> 업무를 담당했습니다.
+        </p>
+        <p>
+          빠르게 변화하는 IT 업계에서 새로운 기술을 배우고 적용하는 일에 큰 흥미를 느끼며,
+          특히 <em>사용자 경험을 개선하는 기술적 솔루션</em>을 찾는 것을 좋아합니다.
+        </p>
+        <p>
+          혁신적인 기술력과 우수한 개발 문화를 갖춘 환경에서 저의 기술적 역량을 더 발전시키고,
+          의미 있는 프로젝트에 기여하고 싶습니다.
+        </p>
+        <blockquote class="quote">
+          아무리 뛰어난 코드라도 실제 사용자에게 도움이 되지 않는다면 의미가 없습니다.
+          사용자가 더 편리하고 효율적으로 일할 수 있도록 돕는 것이 개발자의 사명이라고 믿습니다.
+        </blockquote>
+      </section>
+
+      <!-- 장단점 -->
+      <section id="personality" class="section" aria-label="장단점">
+        <div class="section-head"><h2>장단점</h2></div>
+        <ol class="card-list">
+          <li class="card">
+            <div class="card-hover"></div>
+            <span class="card-meta">장점</span>
+            <div class="card-body">
+              <h3>꾸준한 학습 의지</h3>
+              <p>새로운 기술 트렌드에 관심이 많아 개인 시간을 활용해 온라인 강의를 수강하고 사이드 프로젝트를 진행합니다.</p>
+            </div>
+          </li>
+          <li class="card">
+            <div class="card-hover"></div>
+            <span class="card-meta">장점</span>
+            <div class="card-body">
+              <h3>협업과 소통</h3>
+              <p>개발자, 디자이너, 기획자와 원활히 소통하며 공동의 목표를 달성하는 것을 중요하게 생각합니다.</p>
+            </div>
+          </li>
+          <li class="card">
+            <div class="card-hover"></div>
+            <span class="card-meta">장점</span>
+            <div class="card-body">
+              <h3>문제 해결 지향</h3>
+              <p>복잡한 버그나 기술적 이슈에 부딪혀도 포기하지 않고 다양한 접근 방법을 시도해 해결책을 찾습니다.</p>
+            </div>
+          </li>
+          <li class="card">
+            <div class="card-hover"></div>
+            <span class="card-meta">단점</span>
+            <div class="card-body">
+              <h3>완벽주의 성향</h3>
+              <p>코드 완성도에 지나치게 집착해 일정에 영향을 줄 때가 있습니다. 우선순위를 명확히 하고 적정 수준의 완성도를 목표로 하는 연습을 하고 있습니다.</p>
+              <ul class="chips"><li>개선 중</li><li>우선순위 관리</li></ul>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <!-- 경험 -->
+      <section id="experience" class="section" aria-label="경험">
+        <div class="section-head"><h2>경험</h2></div>
+        <ol class="card-list">
+          <li class="card">
+            <div class="card-hover"></div>
+            <span class="card-meta">졸업 후 · 2년</span>
+            <div class="card-body">
+              <h3>웹 개발자 <span class="at">· 스타트업</span></h3>
+              <p>스타트업에서 2년간 웹 개발 업무를 담당하며 새로운 기술을 빠르게 학습하고 실무에 적용했습니다.</p>
+              <ul class="chips"><li>웹 개발</li><li>코드 리뷰</li><li>기술 공유</li></ul>
+            </div>
+          </li>
+          <li class="card">
+            <div class="card-hover"></div>
+            <span class="card-meta">대학교 3학년</span>
+            <div class="card-body">
+              <h3>교내 해커톤 우수상 <span class="at">· 팀장</span></h3>
+              <p>“지역 상권 활성화 앱”으로 우수상을 받았습니다. 5명의 팀원과 48시간 동안 React Native로 모바일 앱을 완성했고,
+                백엔드 API 설계부터 프론트엔드 구현까지 전 과정에 참여했습니다. 팀원 역량을 빠르게 파악해 업무를 효율적으로 나눴습니다.</p>
+              <ul class="chips"><li>React Native</li><li>API 설계</li><li>풀스택</li><li>리더십</li></ul>
+            </div>
+          </li>
+          <li class="card">
+            <div class="card-hover"></div>
+            <span class="card-meta">대학교 1 — 4학년</span>
+            <div class="card-body">
+              <h3>학회 멘토 <span class="at">· 컴퓨터공학과 학회</span></h3>
+              <p>4년간 후배들에게 프로그래밍을 가르치며 복잡한 개념을 쉽게 설명하는 능력을 길렀습니다.
+                이 경험은 지금 팀 내 코드 리뷰와 기술 공유에 큰 도움이 되고 있습니다.</p>
+              <ul class="chips"><li>멘토링</li><li>교육</li><li>커뮤니케이션</li></ul>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <!-- 포부 -->
+      <section id="vision" class="section" aria-label="입사 후 포부">
+        <div class="section-head"><h2>포부</h2></div>
+        <ol class="card-list">
+          <li class="card">
+            <div class="card-hover"></div>
+            <span class="card-meta">입사 직후</span>
+            <div class="card-body">
+              <h3>빠른 적응</h3>
+              <p>개발 문화와 코딩 컨벤션에 빠르게 적응해 팀의 일원으로서 역할을 다하겠습니다.</p>
+            </div>
+          </li>
+          <li class="card">
+            <div class="card-hover"></div>
+            <span class="card-meta">단기</span>
+            <div class="card-body">
+              <h3>도메인 이해와 성장</h3>
+              <p>맡은 업무를 성실히 수행하며 비즈니스 도메인 이해도를 높이고, 협업을 통해 개발 실력을 키우겠습니다.</p>
+            </div>
+          </li>
+          <li class="card">
+            <div class="card-hover"></div>
+            <span class="card-meta">중장기</span>
+            <div class="card-body">
+              <h3>기술 리더</h3>
+              <p>주니어 개발자를 멘토링하고 새로운 기술 도입과 개발 프로세스 개선에 기여하겠습니다.</p>
+              <ul class="chips"><li>클라우드</li><li>마이크로서비스</li><li>확장성</li><li>안정성</li></ul>
+            </div>
+          </li>
+          <li class="card">
+            <div class="card-hover"></div>
+            <span class="card-meta">최종 목표</span>
+            <div class="card-body">
+              <h3>함께 성장하는 개발자</h3>
+              <p>회사와 함께 성장해 IT 업계에서 인정받고, 사용자에게 진정한 가치를 주는 혁신적인 서비스 개발에 핵심 역할을 하겠습니다.</p>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <footer class="footer">
+        <p>HTML, CSS, JavaScript만으로 만든 페이지입니다. © 2026 김민수</p>
+      </footer>
+    </main>
+  </div>
+
+  <script src="profile.js"></script>
+</body>
+</html>

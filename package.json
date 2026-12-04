@@ -1,0 +1,29 @@
+{
+  "name": "11",
+  "version": "1.0.0",
+  "description": "",
+  "main": "profile.js",
+  "type": "module",
+  "scripts": {
+    "test": "node --test src/lib.test.js",
+    "dev": "concurrently -k -n api,web -c blue,magenta \"npm:dev:api\" \"npm:dev:web\"",
+    "dev:api": "node --env-file-if-exists=.env --env-file-if-exists=.env.local server/index.js",
+    "dev:api:watch": "node --env-file-if-exists=.env --env-file-if-exists=.env.local --watch-path=server --watch-path=src/lib.js server/index.js",
+    "dev:web": "vite",
+    "build": "vite build",
+    "start": "node --env-file-if-exists=.env --env-file-if-exists=.env.local server/index.js",
+    "static": "serve ."
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "concurrently": "^10.0.7",
+    "serve": "^14.2.8",
+    "vite": "^8.3.8"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.119.2",
+    "express": "^5.3.0"
+  }
+}

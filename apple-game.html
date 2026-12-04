@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>사과 10 만들기</title>
+  <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #fdf6ec;
+      --board: #e8f3df;
+      --board-line: #cfe3c0;
+      --text: #3b2f2a;
+      --accent: #e0483e;
+      --leaf: #4f9a3a;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Jua', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex; flex-direction: column; align-items: center;
+      padding: 24px 16px;
+      user-select: none; -webkit-user-select: none;
+    }
+    h1 { font-size: clamp(26px, 5vw, 38px); margin-bottom: 4px; }
+    h1 span { color: var(--accent); }
+    .guide { color: #7a6a60; margin-bottom: 18px; text-align: center; font-size: 15px; }
+
+    .wrap { width: min(100%, 820px); }
+    .hud {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 10px; font-size: 20px; gap: 12px;
+    }
+    .hud b { color: var(--accent); font-size: 26px; }
+    .btn {
+      font-family: inherit; font-size: 17px; border: 0; cursor: pointer;
+      background: var(--accent); color: #fff; padding: 8px 18px; border-radius: 999px;
+      box-shadow: 0 3px 0 #a92e26; transition: transform .1s;
+    }
+    .btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #a92e26; }
+
+    .timer { height: 10px; background: #eadfd2; border-radius: 99px; overflow: hidden; margin-bottom: 12px; }
+    .timer-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #4f9a3a, #9bcf53); transition: width .25s linear; }
+    .timer-fill.danger { background: linear-gradient(90deg, #e0483e, #f28b4b); }
+
+    .board-frame {
+      background: var(--board); border: 4px solid var(--board-line);
+      border-radius: 16px; padding: 8px; position: relative;
+      touch-action: none;
+    }
+    .board {
+      display: grid;
+      grid-template-columns: repeat(17, 1fr);
+      grid-template-rows: repeat(10, 1fr);
+      aspect-ratio: 17 / 10;
+      position: relative;
+      cursor: crosshair;
+    }
+    .cell { display: flex; align-items: center; justify-content: center; }
+    .apple {
+      width: 84%; aspect-ratio: 1; border-radius: 50%;
+      background: radial-gradient(circle at 32% 30%, #ff8a7a 0%, #e0483e 45%, #b8302a 100%);
+      color: #fff; display: flex; align-items: center; justify-content: center;
+      font-size: clamp(10px, 2.3vw, 20px);
+      position: relative; transition: transform .12s;
+      text-shadow: 0 1px 2px rgba(0,0,0,.35);
+    }
+    .apple::before {
+      content: ''; position: absolute; top: -10%; left: 52%;
+      width: 30%; height: 20%; background: var(--leaf);
+      border-radius: 0 100% 0 100%; transform: rotate(-15deg);
+    }
+    .apple.selected { transform: scale(1.15); filter: brightness(1.15); }
+    .apple.pop { animation: pop .35s forwards; }
+    @keyframes pop {
+      0% { transform: scale(1.2); opacity: 1; }
+      100% { transform: scale(0) translateY(-20px); opacity: 0; }
+    }
+
+    .select-box {
+      position: absolute; border: 2px dashed #5a7fd6;
+      background: rgba(90,127,214,.15); border-radius: 6px;
+      pointer-events: none; display: none;
+    }
+    .select-box.ok { border-color: #2e9e4f; background: rgba(46,158,79,.2); }
+    .sum-tag {
+      position: absolute; pointer-events: none; display: none;
+      background: #3b2f2a; color: #fff; padding: 2px 10px; border-radius: 99px; font-size: 16px;
+      transform: translate(-50%, -130%);
+    }
+    .sum-tag.ok { background: #2e9e4f; }
+
+    .overlay {
+      position: absolute; inset: 0; border-radius: 12px;
+      background: rgba(253,246,236,.92);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+      text-align: center;
+    }
+    .overlay.hidden { display: none; }
+    .overlay h2 { font-size: clamp(24px, 5vw, 40px); }
+    .overlay p { font-size: 18px; color: #7a6a60; }
+    .overlay .big { font-size: clamp(40px, 9vw, 70px); color: var(--accent); line-height: 1; }
+  </style>
+</head>
+<body>
+  <h1>사과 <span>10</span> 만들기</h1>
+  <p class="guide">드래그로 사각형을 그려 숫자 합이 <b>10</b>이 되면 사과를 딸 수 있어요!</p>
+
+  <div class="wrap">
+    <div class="hud">
+      <div>점수 <b id="score">0</b></div>
+      <div>최고 <span id="best">0</span></div>
+      <div>⏱ <span id="time">120</span>초</div>
+      <button class="btn" id="restart">다시 시작</button>
+    </div>
+    <div class="timer"><div class="timer-fill" id="timerFill"></div></div>
+
+    <div class="board-frame">
+      <div class="board" id="board">
+        <div class="select-box" id="selBox"></div>
+        <div class="sum-tag" id="sumTag"></div>
+      </div>
+      <div class="overlay" id="overlay">
+        <h2>🍎 사과 10 만들기</h2>
+        <p>제한 시간 120초 동안 최대한 많은 사과를 따 보세요</p>
+        <button class="btn" id="startBtn">게임 시작</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const COLS = 17, ROWS = 10, TIME_LIMIT = 120;
+    const board = document.getElementById('board');
+    const selBox = document.getElementById('selBox');
+    const sumTag = document.getElementById('sumTag');
+    const overlay = document.getElementById('overlay');
+    const scoreEl = document.getElementById('score');
+    const bestEl = document.getElementById('best');
+    const timeEl = document.getElementById('time');
+    const timerFill = document.getElementById('timerFill');
+
+    let grid = [], apples = [], score = 0, timeLeft = TIME_LIMIT, timerId = null, playing = false;
+    let dragStart = null, selected = [];
+
+    // 최고 점수 (브라우저에 저장, 실패해도 게임은 동작)
+    let best = 0;
+    try { best = +localStorage.getItem('apple10-best') || 0; } catch (e) {}
+    bestEl.textContent = best;
+
+    function buildBoard() {
+      board.querySelectorAll('.cell').forEach(c => c.remove());
+      grid = []; apples = [];
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const n = Math.floor(Math.random() * 9) + 1;
+          grid.push(n);
+          const cell = document.createElement('div');
+          cell.className = 'cell';
+          const apple = document.createElement('div');
+          apple.className = 'apple';
+          apple.textContent = n;
+          cell.appendChild(apple);
+          board.insertBefore(cell, selBox);
+          apples.push(apple);
+        }
+      }
+    }
+
+    function startGame() {
+      buildBoard();
+      score = 0; timeLeft = TIME_LIMIT; playing = true;
+      scoreEl.textContent = 0;
+      updateTimer();
+      overlay.classList.add('hidden');
+      clearInterval(timerId);
+      timerId = setInterval(() => {
+        timeLeft--;
+        updateTimer();
+        if (timeLeft <= 0) endGame();
+      }, 1000);
+    }
+
+    function updateTimer() {
+      timeEl.textContent = timeLeft;
+      timerFill.style.width = (timeLeft / TIME_LIMIT * 100) + '%';
+      timerFill.classList.toggle('danger', timeLeft <= 20);
+    }
+
+    function endGame() {
+      playing = false;
+      clearInterval(timerId);
+      hideSelection();
+      const newBest = score > best;
+      if (newBest) {
+        best = score;
+        bestEl.textContent = best;
+        try { localStorage.setItem('apple10-best', best); } catch (e) {}
+      }
+      overlay.innerHTML = `
+        <h2>${newBest ? '🎉 최고 기록!' : '⏰ 시간 종료'}</h2>
+        <div class="big">${score}</div>
+        <p>개의 사과를 땄어요</p>
+        <button class="btn" id="againBtn">한 번 더</button>`;
+      overlay.classList.remove('hidden');
+      document.getElementById('againBtn').onclick = startGame;
+    }
+
+    // 보드 기준 좌표
+    function localPos(e) {
+      const rect = board.getBoundingClientRect();
+      return {
+        x: Math.max(0, Math.min(rect.width, e.clientX - rect.left)),
+        y: Math.max(0, Math.min(rect.height, e.clientY - rect.top)),
+        w: rect.width, h: rect.height
+      };
+    }
+
+    function updateSelection(p) {
+      const x1 = Math.min(dragStart.x, p.x), x2 = Math.max(dragStart.x, p.x);
+      const y1 = Math.min(dragStart.y, p.y), y2 = Math.max(dragStart.y, p.y);
+      const cw = p.w / COLS, ch = p.h / ROWS;
+
+      selBox.style.display = 'block';
+      Object.assign(selBox.style, { left: x1 + 'px', top: y1 + 'px', width: (x2 - x1) + 'px', height: (y2 - y1) + 'px' });
+
+      // 중심점이 사각형 안에 들어온 사과를 선택
+      selected.forEach(i => apples[i].classList.remove('selected'));
+      selected = [];
+      let sum = 0;
+      for (let r = 0; r < ROWS; r++) {
+        const cy = (r + 0.5) * ch;
+        if (cy < y1 || cy > y2) continue;
+        for (let c = 0; c < COLS; c++) {
+          const cx = (c + 0.5) * cw;
+          if (cx < x1 || cx > x2) continue;
+          const i = r * COLS + c;
+          if (grid[i] > 0) {
+            selected.push(i);
+            sum += grid[i];
+            apples[i].classList.add('selected');
+          }
+        }
+      }
+      const ok = sum === 10;
+      selBox.classList.toggle('ok', ok);
+      sumTag.classList.toggle('ok', ok);
+      sumTag.style.display = selected.length ? 'block' : 'none';
+      sumTag.textContent = sum;
+      sumTag.style.left = ((x1 + x2) / 2) + 'px';
+      sumTag.style.top = y1 + 'px';
+      return sum;
+    }
+
+    function hideSelection() {
+      selected.forEach(i => apples[i].classList.remove('selected'));
+      selected = [];
+      selBox.style.display = 'none';
+      sumTag.style.display = 'none';
+      dragStart = null;
+    }
+
+    board.addEventListener('pointerdown', e => {
+      if (!playing) return;
+      board.setPointerCapture(e.pointerId);
+      dragStart = localPos(e);
+      updateSelection(dragStart);
+    });
+
+    board.addEventListener('pointermove', e => {
+      if (!dragStart) return;
+      updateSelection(localPos(e));
+    });
+
+    function finishDrag(e) {
+      if (!dragStart) return;
+      const sum = updateSelection(localPos(e));
+      if (sum === 10) {
+        selected.forEach(i => {
+          grid[i] = 0;
+          apples[i].classList.remove('selected');
+          apples[i].classList.add('pop');
+        });
+        score += selected.length;
+        scoreEl.textContent = score;
+        selected = [];
+      }
+      hideSelection();
+    }
+    board.addEventListener('pointerup', finishDrag);
+    board.addEventListener('pointercancel', hideSelection);
+
+    document.getElementById('startBtn').onclick = startGame;
+    document.getElementById('restart').onclick = startGame;
+
+    buildBoard();
+  </script>
+</body>
+</html>

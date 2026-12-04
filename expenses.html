@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>나의 AI 가계부 (DB)</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* ── 디자인 토큰: 흰 배경 · 연회색 면 · 강조색 하나 ── */
+    :root {
+      --accent: #0071e3;
+      --accent-hover: #0062c4;
+      --accent-soft: rgba(0, 113, 227, .08);
+      --text: #1d1d1f;
+      --muted: #86868b;
+      --bg: #ffffff;
+      --surface: #f5f5f7;       /* 카드 */
+      --field: #ebebee;         /* 입력칸 (카드보다 한 단계 진하게) */
+      --field-hover: #e3e3e7;
+      --track: #e5e5ea;
+      --danger: #d70015;
+      --radius: 14px;
+      --num: 'Inter', 'Pretendard Variable', Pretendard, -apple-system, sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --accent: #2997ff;
+        --accent-hover: #4aa8ff;
+        --accent-soft: rgba(41, 151, 255, .14);
+        --text: #f5f5f7;
+        --muted: #8e8e93;
+        --bg: #000000;
+        --surface: #1c1c1e;
+        --field: #2c2c2e;
+        --field-hover: #3a3a3c;
+        --track: #3a3a3c;
+        --danger: #ff453a;
+      }
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+    body {
+      font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+      color: var(--text);
+      background: var(--bg);
+      min-height: 100vh;
+      line-height: 1.6;
+      letter-spacing: -0.01em;
+      -webkit-font-smoothing: antialiased;
+    }
+    /* 금액·숫자는 고정폭 숫자 폰트 */
+    .stat .value, .amount-wrap input, li .amount, .m-total, .total strong, .legend b {
+      font-family: var(--num);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+    }
+
+    /* 상단 제목 */
+    header { max-width: 600px; margin: 0 auto; padding: 72px 24px 48px; }
+    header h1 { font-size: clamp(30px, 5vw, 40px); font-weight: 700; letter-spacing: -0.035em; line-height: 1.2; }
+    header p { margin-top: 8px; color: var(--muted); font-size: 16px; }
+
+    main { max-width: 600px; margin: 0 auto 96px; padding: 0 24px; }
+
+    .card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 36px;
+      margin-bottom: 32px;
+    }
+    .card h2 { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; margin-bottom: 28px; }
+
+    /* 이번 달 요약: 큰 금액 하나 + 보조 지표 둘 */
+    .summary { display: grid; grid-template-columns: 1fr 1fr; gap: 28px 24px; }
+    .stat .label { font-size: 14px; color: var(--muted); margin-bottom: 4px; }
+    .stat .value { font-size: 22px; font-weight: 600; line-height: 1.2; }
+    .stat.main { grid-column: 1 / -1; }
+    .stat.main .value { font-size: clamp(40px, 9vw, 56px); font-weight: 700; letter-spacing: -0.04em; line-height: 1.1; }
+
+    /* 카테고리별 비율 */
+    .breakdown { grid-column: 1 / -1; padding-top: 4px; }
+    .breakdown[hidden] { display: none; }
+    .bar { display: flex; gap: 3px; height: 6px; border-radius: 999px; overflow: hidden; }
+    .bar span { background: var(--c); min-width: 3px; }
+    .legend { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 16px; font-size: 13px; color: var(--muted); }
+    .legend div { display: inline-flex; align-items: center; gap: 6px; }
+    .legend b { color: var(--text); font-weight: 500; }
+
+    /* 입력 폼 */
+    .field { margin-bottom: 24px; }
+    .field label, fieldset.field legend { display: block; font-size: 13px; font-weight: 500; color: var(--muted); margin-bottom: 8px; }
+    fieldset.field { border: 0; }
+    .field input, .field select {
+      width: 100%;
+      padding: 14px 16px;
+      border: 0;
+      border-radius: 10px;
+      font: inherit;
+      color: var(--text);
+      background-color: var(--field);
+      outline: none;
+      transition: background-color .15s, box-shadow .15s;
+      -webkit-appearance: none; appearance: none;
+    }
+    .field select {
+      background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+      background-position: calc(100% - 20px) 50%, calc(100% - 15px) 50%;
+      background-size: 5px 5px; background-repeat: no-repeat;
+      padding-right: 36px;
+    }
+    .field input:hover, .field select:hover { background-color: var(--field-hover); }
+    .field input:focus, .field select:focus { background-color: var(--bg); box-shadow: 0 0 0 2px var(--accent); }
+    .field input::placeholder { color: var(--muted); opacity: .7; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+    .amount-wrap { position: relative; }
+    .amount-wrap input { padding-right: 40px; text-align: right; font-size: 20px; font-weight: 600; }
+    .amount-wrap span { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+
+    /* 카테고리 칩: 테두리 없이 면 색으로 */
+    .cats { display: flex; flex-wrap: wrap; gap: 8px; }
+    .field .chip {
+      position: relative;
+      display: inline-flex; align-items: center; gap: 7px;
+      margin: 0; padding: 8px 14px;
+      border-radius: 999px;
+      background: var(--field);
+      font-size: 14px; font-weight: 500; color: var(--text);
+      cursor: pointer; user-select: none;
+      transition: background .15s, color .15s;
+    }
+    .chip input { position: absolute; opacity: 0; pointer-events: none; }
+    .chip:hover { background: var(--field-hover); }
+    .chip:has(input:checked) { background: var(--text); color: var(--bg); }
+    .chip:has(input:focus-visible) { box-shadow: 0 0 0 2px var(--accent); }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--c); flex: none; }
+
+    /* 버튼: flat, hover 시 살짝 어둡게 */
+    .save-btn {
+      width: 100%;
+      margin-top: 8px;
+      padding: 15px;
+      border: 0;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #fff;
+      font: inherit; font-size: 16px; font-weight: 600;
+      cursor: pointer;
+      transition: background .15s;
+    }
+    .save-btn:hover { background: var(--accent-hover); }
+    button:disabled { opacity: .5; cursor: wait; }
+
+    .btns { display: flex; gap: 8px; margin-top: 8px; }
+    .btns .save-btn { margin-top: 0; flex: 1; }
+    .cancel-btn, .ghost-btn {
+      border: 0; border-radius: 10px;
+      background: var(--field); color: var(--text);
+      font: inherit; font-weight: 500; cursor: pointer;
+      transition: background .15s;
+    }
+    .cancel-btn { padding: 15px 22px; }
+    .cancel-btn:hover, .ghost-btn:hover { background: var(--field-hover); }
+    .cancel-btn[hidden] { display: none; }
+    .ghost-btn { font-size: 13px; padding: 7px 14px; white-space: nowrap; }
+
+    /* 알림 토스트 */
+    .toast {
+      position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 10;
+      transform: translate(-50%, 12px);
+      max-width: calc(100% - 32px);
+      padding: 11px 20px; border-radius: 999px;
+      background: var(--text); color: var(--bg);
+      font-size: 14px; font-weight: 500;
+      opacity: 0; pointer-events: none;
+      transition: opacity .2s, transform .2s;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+    .toast.error { background: var(--danger); color: #fff; }
+
+    /* 검색 필터 */
+    .filters { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 10px; align-items: end; margin: 8px 0; }
+    .filters .field { margin: 0; }
+    .filters .field label { font-size: 12px; margin-bottom: 6px; }
+    .filters .field input, .filters .field select { padding: 10px 12px; font-size: 14px; }
+    .filters .field select { padding-right: 32px; }
+    .filters .ghost-btn { padding: 10px 14px; font-size: 14px; }
+    .result-info { min-height: 20px; font-size: 13px; color: var(--muted); }
+    .result-info.warn { color: var(--danger); }
+
+    /* 지출 내역 */
+    .list-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+    .list-head h2 { margin-bottom: 0; }
+    .head-right { display: flex; align-items: center; gap: 8px; }
+    .total { font-size: 14px; color: var(--muted); margin-right: 8px; }
+    .total strong { color: var(--text); font-size: 20px; font-weight: 600; margin-left: 4px; }
+
+    .day-head {
+      display: flex; justify-content: space-between;
+      font-size: 13px; color: var(--muted);
+      padding: 28px 0 8px;
+    }
+    .day-head strong { font-weight: 500; color: var(--muted); }
+
+    /* 내역 행: 테두리 없이 여백으로 구분 */
+    ul { list-style: none; display: grid; gap: 2px; }
+    li {
+      display: flex; align-items: center; gap: 12px;
+      padding: 12px 8px 12px 14px;
+      border-radius: 10px;
+      transition: background .15s;
+    }
+    li:hover { background: var(--field); }
+    li .info { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+    li .desc { order: -1; max-width: 100%; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    li .amount { font-size: 17px; font-weight: 600; white-space: nowrap; }
+    li .del, li .edit {
+      border: 0; background: none; color: var(--muted);
+      font-size: 15px; cursor: pointer; padding: 6px 8px; border-radius: 8px;
+      opacity: .5; transition: opacity .15s, background .15s, color .15s;
+    }
+    li:hover .del, li:hover .edit, li .del:focus-visible, li .edit:focus-visible { opacity: 1; }
+    li .edit { margin-left: -4px; }
+    li .edit:hover, li .del:hover { background: var(--field-hover); color: var(--text); }
+    li.editing { background: var(--accent-soft); }
+
+    /* 카테고리: 작은 점 + 회색 글씨 */
+    .badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 13px; color: var(--muted);
+    }
+    .badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--c); }
+
+    .empty { text-align: center; color: var(--muted); padding: 40px 0 16px; font-size: 14px; }
+
+    /* 월별 합계 */
+    .month-row {
+      display: grid; grid-template-columns: 96px 1fr auto; align-items: center; gap: 16px;
+      width: 100%; padding: 12px 10px;
+      border: 0; border-radius: 10px; background: none;
+      color: var(--text); font: inherit; text-align: left; cursor: pointer;
+      transition: background .15s;
+    }
+    .month-row:hover { background: var(--field); }
+    .month-row.active { background: var(--accent-soft); }
+    .m-label { font-size: 14px; font-weight: 500; line-height: 1.3; }
+    .m-label small { display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
+    .m-track { height: 4px; background: var(--track); border-radius: 999px; overflow: hidden; }
+    .m-fill { display: block; height: 100%; background: var(--muted); border-radius: 999px; }
+    .month-row.active .m-fill { background: var(--accent); }
+    .m-total { font-weight: 600; white-space: nowrap; }
+
+    /* 로그인 사용자 표시 */
+    .user-bar {
+      display: flex; justify-content: flex-end; align-items: center; gap: 12px;
+      margin-bottom: 40px;
+      font-size: 14px; color: var(--muted);
+    }
+    .user-bar[hidden] { display: none; }
+    .user-email { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .logout-btn {
+      flex: none; border: 0; border-radius: 999px;
+      background: var(--surface); color: var(--text);
+      font: inherit; font-size: 13px; font-weight: 500;
+      padding: 6px 14px; cursor: pointer;
+      transition: background .15s;
+    }
+    .logout-btn:hover { background: var(--field); }
+
+    /* 로그인 · 회원가입 카드 */
+    .auth-card { max-width: 440px; margin-left: auto; margin-right: auto; }
+    .tabs {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+      padding: 4px; margin-bottom: 32px;
+      background: var(--field); border-radius: 10px;
+    }
+    .tabs button {
+      border: 0; border-radius: 7px; background: none;
+      padding: 9px; font: inherit; font-size: 14px; font-weight: 500; color: var(--muted); cursor: pointer;
+    }
+    .tabs button[aria-selected="true"] { background: var(--bg); color: var(--text); }
+    .auth-hint { font-size: 13px; color: var(--muted); margin: -8px 0 16px; }
+    .auth-hint:empty { display: none; }
+    .auth-msg { min-height: 22px; margin-top: 16px; text-align: center; font-size: 14px; color: var(--muted); }
+    .auth-msg.error { color: var(--danger); }
+    .field[hidden] { display: none; }
+
+    button, .chip, select, input[type="date"] { touch-action: manipulation; }
+    @media (hover: none) {
+      li .del, li .edit { opacity: 1; }
+    }
+
+    /* ── 모바일 (600px 이하) ── */
+    @media (max-width: 600px) {
+      body { font-size: 17px; }
+      header { padding: 48px 20px 32px; }
+      header p { font-size: 15px; }
+      main { padding: 0 16px; }
+
+      .card { padding: 28px 20px; margin-bottom: 20px; }
+      .card h2 { margin-bottom: 24px; }
+
+      .stat .value { font-size: 20px; overflow-wrap: anywhere; }
+      .stat.main .value { font-size: clamp(36px, 11vw, 48px); }
+      .legend { font-size: 14px; }
+
+      /* 입력: 16px 이상(iOS 자동 확대 방지), 넉넉한 터치 영역 */
+      .row { grid-template-columns: 1fr; gap: 0; }
+      .field label, fieldset.field legend { font-size: 14px; }
+      .field input, .field select { min-height: 54px; font-size: 17px; }
+      .amount-wrap input { font-size: 22px; padding-right: 44px; }
+      .field .chip { min-height: 44px; padding: 10px 16px; font-size: 16px; }
+
+      .btns { flex-direction: column-reverse; gap: 8px; }
+      .save-btn { min-height: 54px; font-size: 17px; }
+      .cancel-btn { min-height: 50px; font-size: 16px; }
+
+      .list-head { flex-direction: column; align-items: stretch; gap: 16px; }
+      .head-right { flex-wrap: wrap; gap: 8px; }
+      .head-right .total { flex-basis: 100%; font-size: 15px; }
+      .total strong { font-size: 24px; }
+      .ghost-btn { flex: 1; min-height: 46px; font-size: 15px; }
+
+      .filters { grid-template-columns: 1fr 1fr; gap: 12px 10px; margin-top: 4px; }
+      .filters .field label { font-size: 13px; }
+      .filters .field input, .filters .field select { min-height: 48px; font-size: 16px; }
+      .filters .field:nth-child(3), .filters .ghost-btn { grid-column: 1 / -1; }
+      .result-info { font-size: 14px; margin-top: 6px; }
+
+      .day-head { font-size: 14px; padding: 24px 4px 6px; }
+      li { padding: 12px 0 12px 10px; gap: 4px; }
+      li .desc, li .amount { font-size: 17px; }
+      li .del, li .edit { min-width: 44px; min-height: 44px; font-size: 18px; margin: 0; }
+      .empty { font-size: 16px; }
+
+      .month-row { grid-template-columns: 96px 1fr auto; gap: 12px; min-height: 56px; padding: 10px 8px; }
+      .m-label { font-size: 16px; white-space: nowrap; }
+      .m-label small { font-size: 13px; }
+      .m-total { font-size: 16px; }
+
+      .toast { font-size: 15px; padding: 12px 20px; }
+      .user-bar { margin-bottom: 28px; }
+      .logout-btn { min-height: 40px; padding: 8px 16px; font-size: 14px; }
+      .tabs button { min-height: 46px; font-size: 16px; }
+    }
+
+    @media (max-width: 360px) {
+      .month-row { grid-template-columns: 84px 1fr auto; gap: 8px; }
+      .m-label, .m-total { font-size: 15px; }
+      .head-right .ghost-btn { flex-basis: 100%; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="user-bar" id="userBar" hidden>
+      <span class="user-email" id="userEmail"></span>
+      <button type="button" class="logout-btn" id="logoutBtn">로그아웃</button>
+    </div>
+    <h1>나의 AI 가계부</h1>
+    <p>지출을 기록하면 데이터베이스에 안전하게 저장됩니다</p>
+  </header>
+
+  <main>
+    <!-- 로그인 · 회원가입 (로그아웃 상태에서만 보임) -->
+    <section class="card auth-card" id="authCard" hidden>
+      <div class="tabs" role="tablist" aria-label="로그인 또는 회원가입">
+        <button type="button" role="tab" id="tabLogin" aria-selected="true">로그인</button>
+        <button type="button" role="tab" id="tabSignup" aria-selected="false">회원가입</button>
+      </div>
+      <form id="authForm" novalidate>
+        <div class="field">
+          <label for="authEmail">이메일</label>
+          <input type="email" id="authEmail" autocomplete="email" inputmode="email" placeholder="you@example.com" required>
+        </div>
+        <div class="field">
+          <label for="authPw">비밀번호</label>
+          <input type="password" id="authPw" autocomplete="current-password" minlength="8" required>
+        </div>
+        <div class="field" id="pw2Field" hidden>
+          <label for="authPw2">비밀번호 확인</label>
+          <input type="password" id="authPw2" autocomplete="new-password" minlength="8">
+        </div>
+        <p class="auth-hint" id="authHint"></p>
+        <button type="submit" class="save-btn" id="authBtn">로그인</button>
+      </form>
+      <p class="auth-msg" id="authMsg" role="status" aria-live="polite"></p>
+    </section>
+
+    <!-- 가계부 본 화면 (로그인 상태에서만 보임) -->
+    <div id="app" hidden>
+    <!-- 이번 달 요약 -->
+    <section class="card summary">
+      <div class="stat main"><div class="label">이번 달 지출</div><div class="value" id="monthTotal">0원</div></div>
+      <div class="stat"><div class="label">오늘 지출</div><div class="value" id="todayTotal">0원</div></div>
+      <div class="stat"><div class="label">이번 달 건수</div><div class="value" id="monthCount">0건</div></div>
+      <div class="breakdown" id="breakdown" hidden>
+        <div class="bar" id="bar" role="img"></div>
+        <div class="legend" id="legend"></div>
+      </div>
+    </section>
+
+    <!-- 입력 창 -->
+    <section class="card">
+      <h2 id="formTitle">지출 입력</h2>
+      <form id="expenseForm">
+        <div class="row">
+          <div class="field">
+            <label for="date">날짜</label>
+            <input type="date" id="date" required>
+          </div>
+          <div class="field">
+            <label for="amount">금액</label>
+            <div class="amount-wrap">
+              <input type="text" id="amount" inputmode="numeric" autocomplete="off" placeholder="0" required>
+              <span>원</span>
+            </div>
+          </div>
+        </div>
+        <fieldset class="field">
+          <legend>카테고리</legend>
+          <div class="cats" id="cats"></div>
+        </fieldset>
+        <div class="field">
+          <label for="desc">내용</label>
+          <input type="text" id="desc" maxlength="200" placeholder="예) 점심 식사" required>
+        </div>
+        <div class="btns">
+          <button type="submit" class="save-btn" id="saveBtn">저장하기</button>
+          <button type="button" class="cancel-btn" id="cancelBtn" hidden>취소</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- 저장된 내역 -->
+    <section class="card">
+      <div class="list-head">
+        <h2>지출 내역</h2>
+        <div class="head-right">
+          <div class="total"><span id="totalLabel">전체</span> <strong id="total">0원</strong></div>
+          <button type="button" class="ghost-btn" id="refreshBtn">새로고침</button>
+          <button type="button" class="ghost-btn" id="csvBtn" title="전체 내역을 CSV 파일로 내려받기">CSV 백업</button>
+        </div>
+      </div>
+
+      <!-- 날짜·카테고리 검색 -->
+      <div class="filters" role="search">
+        <div class="field">
+          <label for="fFrom">시작일</label>
+          <input type="date" id="fFrom">
+        </div>
+        <div class="field">
+          <label for="fTo">종료일</label>
+          <input type="date" id="fTo">
+        </div>
+        <div class="field">
+          <label for="fCat">카테고리</label>
+          <select id="fCat"><option value="">전체</option></select>
+        </div>
+        <button type="button" class="ghost-btn" id="fReset">초기화</button>
+      </div>
+      <p class="result-info" id="resultInfo" aria-live="polite"></p>
+
+      <div id="list"></div>
+    </section>
+
+    <!-- 월별 합계 -->
+    <section class="card">
+      <div class="list-head">
+        <h2>월별 합계</h2>
+        <div class="total" id="monthNote"></div>
+      </div>
+      <div id="months"></div>
+    </section>
+    </div>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="/src/expenses.js"></script>
+</body>
+</html>

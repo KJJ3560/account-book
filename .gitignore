@@ -1,0 +1,10 @@
+.env.local
+.env
+.env.local.txt
+# 그 밖의 환경변수 파일(.env.production 등)도 제외, 예시 파일만 허용
+.env.*
+!.env.example
+node_modules
+dist
+# DB 백업에는 개인 지출 데이터가 들어 있음
+backups/
