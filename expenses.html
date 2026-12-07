@@ -207,7 +207,7 @@
     .day-head strong { font-weight: 500; color: var(--muted); }
 
     /* 내역 행: 테두리 없이 여백으로 구분 */
-    ul { list-style: none; display: grid; gap: 2px; }
+    ul { list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; } /* 긴 내용이 있어도 카드 너비를 넘지 않게 */
     li {
       display: flex; align-items: center; gap: 12px;
       padding: 12px 8px 12px 14px;
@@ -290,8 +290,25 @@
     .field[hidden] { display: none; }
 
     button, .chip, select, input[type="date"] { touch-action: manipulation; }
+    /* 화면이 좁아져도 입력칸이 카드 밖으로 넘치지 않도록 (특히 날짜 칸) */
+    .field input, .field select { min-width: 0; max-width: 100%; }
+    input[type="date"] { display: block; min-height: 1.6em; }
+    input[type="date"]::-webkit-date-and-time-value { text-align: left; }
+    img, svg { max-width: 100%; height: auto; }
+
     @media (hover: none) {
       li .del, li .edit { opacity: 1; }
+    }
+
+    /* 터치 화면(휴대폰 가로, 태블릿 포함): 화면 너비와 관계없이 손가락으로 누르기 쉬운 크기 */
+    @media (pointer: coarse) {
+      .save-btn, .cancel-btn { min-height: 52px; }
+      .ghost-btn, .logout-btn, .tabs button { min-height: 44px; }
+      .field .chip { min-height: 44px; }
+      .field input, .field select,
+      .filters .field input, .filters .field select { min-height: 50px; font-size: max(16px, 1em); } /* 16px 미만이면 iOS가 확대함 */
+      li .del, li .edit { min-width: 44px; min-height: 44px; }
+      .month-row { min-height: 52px; }
     }
 
     /* ── 모바일 (600px 이하) ── */
@@ -304,54 +321,69 @@
       .card { padding: 28px 20px; margin-bottom: 20px; }
       .card h2 { margin-bottom: 24px; }
 
-      .stat .value { font-size: 20px; overflow-wrap: anywhere; }
-      .stat.main .value { font-size: clamp(36px, 11vw, 48px); }
-      .legend { font-size: 14px; }
+      .stat .label { font-size: 15px; }
+      .stat .value { font-size: 22px; overflow-wrap: anywhere; }
+      .stat.main .value { font-size: clamp(38px, 12vw, 52px); }
+      .legend { font-size: 15px; gap: 10px 18px; }
 
-      /* 입력: 16px 이상(iOS 자동 확대 방지), 넉넉한 터치 영역 */
+      /* 입력: 16px 이상(iOS 자동 확대 방지), 넉넉한 터치 영역과 간격 */
       .row { grid-template-columns: 1fr; gap: 0; }
-      .field label, fieldset.field legend { font-size: 14px; }
-      .field input, .field select { min-height: 54px; font-size: 17px; }
-      .amount-wrap input { font-size: 22px; padding-right: 44px; }
-      .field .chip { min-height: 44px; padding: 10px 16px; font-size: 16px; }
+      .field { margin-bottom: 30px; }
+      .field label, fieldset.field legend { font-size: 15px; margin-bottom: 10px; }
+      .field input, .field select { min-height: 56px; padding: 15px 16px; font-size: 18px; }
+      .amount-wrap input { font-size: 24px; padding-right: 46px; }
+      .amount-wrap span { font-size: 18px; }
+      .cats { gap: 10px; }
+      .field .chip { min-height: 48px; padding: 11px 18px; font-size: 16px; }
 
-      .btns { flex-direction: column-reverse; gap: 8px; }
-      .save-btn { min-height: 54px; font-size: 17px; }
-      .cancel-btn { min-height: 50px; font-size: 16px; }
+      .btns { flex-direction: column-reverse; gap: 10px; margin-top: 12px; }
+      .save-btn { min-height: 58px; font-size: 18px; }
+      .cancel-btn { min-height: 54px; font-size: 17px; }
 
       .list-head { flex-direction: column; align-items: stretch; gap: 16px; }
-      .head-right { flex-wrap: wrap; gap: 8px; }
-      .head-right .total { flex-basis: 100%; font-size: 15px; }
-      .total strong { font-size: 24px; }
-      .ghost-btn { flex: 1; min-height: 46px; font-size: 15px; }
+      .head-right { flex-wrap: wrap; gap: 10px; }
+      .head-right .total { flex-basis: 100%; font-size: 16px; }
+      .total strong { font-size: 26px; }
+      .ghost-btn { flex: 1; min-height: 50px; font-size: 16px; }
 
-      .filters { grid-template-columns: 1fr 1fr; gap: 12px 10px; margin-top: 4px; }
-      .filters .field label { font-size: 13px; }
-      .filters .field input, .filters .field select { min-height: 48px; font-size: 16px; }
+      .filters { grid-template-columns: 1fr 1fr; gap: 16px 12px; margin-top: 4px; }
+      .filters .field label { font-size: 14px; }
+      .filters .field input, .filters .field select { min-height: 52px; font-size: 16px; padding: 12px; }
       .filters .field:nth-child(3), .filters .ghost-btn { grid-column: 1 / -1; }
-      .result-info { font-size: 14px; margin-top: 6px; }
+      .result-info { font-size: 15px; margin-top: 8px; }
 
-      .day-head { font-size: 14px; padding: 24px 4px 6px; }
-      li { padding: 12px 0 12px 10px; gap: 4px; }
-      li .desc, li .amount { font-size: 17px; }
-      li .del, li .edit { min-width: 44px; min-height: 44px; font-size: 18px; margin: 0; }
-      .empty { font-size: 16px; }
+      .day-head { font-size: 15px; padding: 26px 4px 8px; }
+      li { padding: 14px 0 14px 10px; gap: 4px; }
+      li .desc, li .amount { font-size: 18px; }
+      /* 좁은 화면에서는 내용을 한 줄로 자르지 않고 두 줄까지 보여 줌 */
+      li .desc {
+        white-space: normal; overflow-wrap: anywhere; line-height: 1.35;
+        display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+      }
+      .badge { font-size: 15px; }
+      li .del, li .edit { min-width: 48px; min-height: 48px; font-size: 19px; margin: 0; }
+      .empty { font-size: 17px; }
 
-      .month-row { grid-template-columns: 96px 1fr auto; gap: 12px; min-height: 56px; padding: 10px 8px; }
-      .m-label { font-size: 16px; white-space: nowrap; }
-      .m-label small { font-size: 13px; }
-      .m-total { font-size: 16px; }
+      .month-row { grid-template-columns: 100px 1fr auto; gap: 12px; min-height: 60px; padding: 10px 8px; }
+      .m-label { font-size: 17px; white-space: nowrap; }
+      .m-label small { font-size: 14px; }
+      .m-total { font-size: 17px; }
 
-      .toast { font-size: 15px; padding: 12px 20px; }
-      .user-bar { margin-bottom: 28px; }
-      .logout-btn { min-height: 40px; padding: 8px 16px; font-size: 14px; }
-      .tabs button { min-height: 46px; font-size: 16px; }
+      .toast { font-size: 16px; padding: 14px 22px; }
+      .user-bar { margin-bottom: 28px; font-size: 15px; }
+      .logout-btn { min-height: 44px; padding: 8px 18px; font-size: 15px; }
+      .tabs button { min-height: 50px; font-size: 17px; }
+      .auth-hint, .auth-msg { font-size: 15px; }
     }
 
     @media (max-width: 360px) {
-      .month-row { grid-template-columns: 84px 1fr auto; gap: 8px; }
-      .m-label, .m-total { font-size: 15px; }
+      header { padding: 40px 16px 28px; }
+      main { padding: 0 12px; }
+      .card { padding: 24px 16px; }
+      .month-row { grid-template-columns: 88px 1fr auto; gap: 8px; }
+      .m-label, .m-total { font-size: 16px; }
       .head-right .ghost-btn { flex-basis: 100%; }
+      .filters { grid-template-columns: 1fr; } /* 아주 좁은 화면은 날짜 칸을 한 줄에 하나씩 */
     }
   </style>
 </head>
