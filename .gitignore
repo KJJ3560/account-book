@@ -8,3 +8,5 @@ node_modules
 dist
 # DB 백업에는 개인 지출 데이터가 들어 있음
 backups/
+
+.vercel
