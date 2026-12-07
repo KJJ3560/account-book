@@ -69,23 +69,28 @@
     .card {
       background: var(--surface);
       border-radius: var(--radius);
-      padding: 36px;
-      margin-bottom: 32px;
+      padding: 40px;
+      margin-bottom: 36px;
     }
     .card h2 { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; margin-bottom: 28px; }
 
     /* 이번 달 요약: 큰 금액 하나 + 보조 지표 둘 */
-    .summary { display: grid; grid-template-columns: 1fr 1fr; gap: 28px 24px; }
+    .summary { display: grid; grid-template-columns: 1fr 1fr; gap: 32px 24px; }
     .stat .label { font-size: 14px; color: var(--muted); margin-bottom: 4px; }
-    .stat .value { font-size: 22px; font-weight: 600; line-height: 1.2; }
+    .stat .value { font-size: 24px; font-weight: 600; line-height: 1.2; }
     .stat.main { grid-column: 1 / -1; }
-    .stat.main .value { font-size: clamp(40px, 9vw, 56px); font-weight: 700; letter-spacing: -0.04em; line-height: 1.1; }
+    .stat.main .value { font-size: clamp(44px, 10vw, 64px); font-weight: 700; letter-spacing: -0.045em; line-height: 1.05; }
 
     /* 카테고리별 비율 */
     .breakdown { grid-column: 1 / -1; padding-top: 4px; }
     .breakdown[hidden] { display: none; }
     .bar { display: flex; gap: 3px; height: 6px; border-radius: 999px; overflow: hidden; }
-    .bar span { background: var(--c); min-width: 3px; }
+    /* 여러 색 대신 강조색 하나를 진하기만 달리해 구분 (가장 큰 항목이 가장 진함) */
+    .bar span, .legend .dot { background: var(--accent); min-width: 3px; }
+    .bar span:nth-child(2), .legend div:nth-child(2) .dot { opacity: .7; }
+    .bar span:nth-child(3), .legend div:nth-child(3) .dot { opacity: .5; }
+    .bar span:nth-child(4), .legend div:nth-child(4) .dot { opacity: .36; }
+    .bar span:nth-child(n+5), .legend div:nth-child(n+5) .dot { opacity: .24; }
     .legend { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 16px; font-size: 13px; color: var(--muted); }
     .legend div { display: inline-flex; align-items: center; gap: 6px; }
     .legend b { color: var(--text); font-weight: 500; }
@@ -126,7 +131,7 @@
     .field .chip {
       position: relative;
       display: inline-flex; align-items: center; gap: 7px;
-      margin: 0; padding: 8px 14px;
+      margin: 0; padding: 8px 16px;
       border-radius: 999px;
       background: var(--field);
       font-size: 14px; font-weight: 500; color: var(--text);
@@ -137,7 +142,8 @@
     .chip:hover { background: var(--field-hover); }
     .chip:has(input:checked) { background: var(--text); color: var(--bg); }
     .chip:has(input:focus-visible) { box-shadow: 0 0 0 2px var(--accent); }
-    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--c); flex: none; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+    .chip .dot { display: none; } /* 칩은 색 점 없이 글씨만 (선택된 칩은 진한 면으로 구분) */
 
     /* 버튼: flat, hover 시 살짝 어둡게 */
     .save-btn {
@@ -217,7 +223,7 @@
     li:hover { background: var(--field); }
     li .info { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
     li .desc { order: -1; max-width: 100%; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    li .amount { font-size: 17px; font-weight: 600; white-space: nowrap; }
+    li .amount { font-size: 18px; font-weight: 600; white-space: nowrap; }
     li .del, li .edit {
       border: 0; background: none; color: var(--muted);
       font-size: 15px; cursor: pointer; padding: 6px 8px; border-radius: 8px;
@@ -228,12 +234,8 @@
     li .edit:hover, li .del:hover { background: var(--field-hover); color: var(--text); }
     li.editing { background: var(--accent-soft); }
 
-    /* 카테고리: 작은 점 + 회색 글씨 */
-    .badge {
-      display: inline-flex; align-items: center; gap: 6px;
-      font-size: 13px; color: var(--muted);
-    }
-    .badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--c); }
+    /* 카테고리: 색 없이 회색 글씨만 */
+    .badge { font-size: 13px; color: var(--muted); }
 
     .empty { text-align: center; color: var(--muted); padding: 40px 0 16px; font-size: 14px; }
 
