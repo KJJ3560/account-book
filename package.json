@@ -5,7 +5,7 @@
   "main": "profile.js",
   "type": "module",
   "scripts": {
-    "test": "node --test src/lib.test.js",
+    "test": "node --test src/lib.test.js server/chat.test.js server/stats.test.js",
     "dev": "concurrently -k -n api,web -c blue,magenta \"npm:dev:api\" \"npm:dev:web\"",
     "dev:api": "node --env-file-if-exists=.env --env-file-if-exists=.env.local server/index.js",
     "dev:api:watch": "node --env-file-if-exists=.env --env-file-if-exists=.env.local --watch-path=server --watch-path=src/lib.js server/index.js",
@@ -23,6 +23,7 @@
     "vite": "^8.3.8"
   },
   "dependencies": {
+    "@google/generative-ai": "^0.24.1",
     "@supabase/supabase-js": "^2.120.0",
     "express": "^5.3.0"
   }

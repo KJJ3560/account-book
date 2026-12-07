@@ -1,9 +1,10 @@
 // 지출 API 앱 (Express + Supabase)
-// 로컬에서는 server/index.js 가 실행하고, Vercel에서는 api/expenses/*.js 가 함수로 실행합니다.
+// 로컬에서는 server/index.js 가 실행하고, Vercel에서는 api/expenses/*.js · api/chat.js 가 함수로 실행합니다.
 // Supabase 접속 정보는 이 서버 프로세스의 환경변수로만 읽고, 브라우저 코드에는 넣지 않습니다.
 import express from 'express';
 import { createClient } from '@supabase/supabase-js';
 import { validateExpense } from '../src/lib.js'; // 화면과 같은 검사 규칙·카테고리 목록 사용
+import { handleChat } from './chat.js';
 
 // 화면(vite.config.js)과 같은 이름의 환경변수를 우선 사용 → 화면과 API가 항상 같은 Supabase 프로젝트를 봄
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
@@ -30,7 +31,7 @@ const supabase = configError ? null : createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: false },
 });
 export const app = express();
-app.use(express.json({ limit: '10kb' }));
+app.use(express.json({ limit: '64kb' })); // 챗봇 대화 기록 포함
 
 // 환경변수 설정이 잘못됐으면 모든 API가 이유를 담아 500으로 응답 (키 값은 내보내지 않음)
 app.use('/api', (req, res, next) => {
@@ -66,6 +67,9 @@ async function requireUser(req, res, next) {
   } catch (err) { next(err); }
 }
 app.use('/api/expenses', requireUser);
+
+// AI 챗봇: 말로 지출 기록 · 질문 답변 (server/chat.js)
+app.post('/api/chat', requireUser, handleChat);
 
 // 목록 조회 (최신 날짜 → 같은 날은 나중에 입력한 것 먼저)
 app.get('/api/expenses', async (req, res, next) => {

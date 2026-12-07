@@ -1,30 +1,26 @@
-// 지출 화면 스크립트: DB에 직접 접속하지 않고, /api 서버만 호출합니다.
-import { CATEGORIES, CATEGORY_NAMES, filterItems, monthlyTotals, toCSV } from './lib.js';
+// AI 가계부 챗봇 화면: 대화로 지출을 기록하고, 저장된 지출을 카드로 보여 줍니다.
+// DB나 Gemini에 직접 접속하지 않고 /api 서버만 호출합니다. (키는 모두 서버에만 있음)
 import { supabase, accessToken, authErrorMessage } from './auth.js';
 
 const $ = id => document.getElementById(id);
-const form = $('expenseForm');
-const formTitle = $('formTitle');
-const dateInput = $('date');
-const amountInput = $('amount');
-const descInput = $('desc');
-const saveBtn = $('saveBtn');
-const cancelBtn = $('cancelBtn');
-const refreshBtn = $('refreshBtn');
-const csvBtn = $('csvBtn');
-const list = $('list');
+const chatEl = $('chat');
+const cardsEl = $('cards');
+const ledger = $('ledger');
+const composer = $('composer');
+const msgInput = $('msg');
+const sendBtn = $('sendBtn');
+const suggest = $('suggest');
 const toast = $('toast');
-const fFrom = $('fFrom');
-const fTo = $('fTo');
-const fCat = $('fCat');
-
-let allItems = [];      // 서버에서 받은 전체 내역
-let editingId = null;   // 수정 중인 항목 id (없으면 null)
 
 const won = n => Number(n).toLocaleString('ko-KR') + '원';
-const sum = arr => arr.reduce((s, i) => s + Number(i.amount), 0);
-const catColor = Object.fromEntries(CATEGORIES);
-const catOf = item => (catColor[item.category] ? item.category : '기타');
+const GREETING = '안녕하세요! 지출을 말로 알려 주시면 가계부에 기록해 드릴게요.\n예) "점심 김치찌개 9000원", "어제 택시 12,500원"\n"이번 달 얼마 썼어?"처럼 물어보셔도 돼요.';
+const MAX_KEEP = 60;    // 새로고침해도 남겨 둘 대화 수
+const HISTORY_FOR_AI = 12;
+
+let items = [];          // 저장된 지출 (최신순)
+let messages = [];       // { role: 'user' | 'ai', text, time, saved?, error? }
+let sending = false;
+let currentUserId = null;
 
 function today(offsetDays = 0) {
   const d = new Date();
@@ -33,21 +29,16 @@ function today(offsetDays = 0) {
   return d.toISOString().slice(0, 10);
 }
 
-// "2026-12-03" → "오늘 · 12월 3일 (목)"
+// "2026-12-03" → "오늘" / "어제" / "12월 3일 (목)"
 function dayLabel(date) {
+  if (date === today()) return '오늘';
+  if (date === today(-1)) return '어제';
   const d = new Date(date + 'T00:00:00');
   const base = `${d.getMonth() + 1}월 ${d.getDate()}일 (${'일월화수목금토'[d.getDay()]})`;
-  if (date === today()) return '오늘 · ' + base;
-  if (date === today(-1)) return '어제 · ' + base;
   return (d.getFullYear() !== new Date().getFullYear() ? d.getFullYear() + '년 ' : '') + base;
 }
 
-// "2026-02" → { from: "2026-02-01", to: "2026-02-28" }
-function monthRange(month) {
-  const [y, m] = month.split('-').map(Number);
-  const last = new Date(y, m, 0).getDate();
-  return { from: `${month}-01`, to: `${month}-${String(last).padStart(2, '0')}` };
-}
+const clock = t => new Date(t).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' });
 
 let toastTimer;
 function showMsg(text, isError = false) {
@@ -79,272 +70,199 @@ async function api(path, options = {}) {
   return data;
 }
 
-// ── 입력 폼 ─────────────────────────────────────────────
+// ── 저장된 지출 카드 ─────────────────────────────────────
 
-// 금액 입력 시 천 단위 쉼표 자동 표시
-const setAmount = n => { amountInput.value = n ? Number(n).toLocaleString('ko-KR') : ''; };
-amountInput.addEventListener('input', () => {
-  setAmount(amountInput.value.replace(/\D/g, '').replace(/^0+/, '').slice(0, 10));
-});
-
-CATEGORIES.forEach(([name, color], i) => {
-  const label = document.createElement('label');
-  label.className = 'chip';
-  label.style.setProperty('--c', color);
-  label.innerHTML = `<input type="radio" name="category" value="${name}"${i === 0 ? ' checked' : ''}><span class="dot"></span>${name}`;
-  $('cats').appendChild(label);
-});
-const selectedCategory = () => form.querySelector('input[name="category"]:checked')?.value || '기타';
-const selectCategory = name => { form.querySelector(`input[name="category"][value="${name}"]`).checked = true; };
-
-// 입력 모드로 되돌리기 (방금 고른 카테고리는 유지)
-function resetForm() {
-  const category = selectedCategory();
-  editingId = null;
-  form.reset();
-  selectCategory(category);
-  dateInput.value = today();
-  formTitle.textContent = '지출 입력';
-  saveBtn.textContent = '저장하기';
-  cancelBtn.hidden = true;
-}
-
-function startEdit(item) {
-  editingId = item.id;
-  dateInput.value = item.date;
-  setAmount(item.amount);
-  descInput.value = item.description ?? '';
-  selectCategory(catOf(item));
-  formTitle.textContent = '지출 수정';
-  saveBtn.textContent = '수정하기';
-  cancelBtn.hidden = false;
-  renderAll();
-  form.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  amountInput.focus({ preventScroll: true });
-}
-
-function cancelEdit() {
-  resetForm();
-  renderAll();
-}
-
-cancelBtn.addEventListener('click', cancelEdit);
-form.addEventListener('keydown', e => { if (e.key === 'Escape' && editingId !== null) cancelEdit(); });
-
-form.addEventListener('submit', async e => {
-  e.preventDefault();
-  const amount = Number(amountInput.value.replace(/\D/g, ''));
-  const description = descInput.value.trim();
-  if (!amount) return showMsg('금액을 1원 이상 입력해 주세요.', true);
-  if (!description) return showMsg('내용을 입력해 주세요.', true);
-
-  const body = JSON.stringify({ date: dateInput.value, amount, description, category: selectedCategory() });
-  const id = editingId;
-  saveBtn.disabled = true;
-  saveBtn.textContent = id !== null ? '수정 중…' : '저장 중…';
-  try {
-    if (id !== null) await api(`/api/expenses/${id}`, { method: 'PATCH', body });
-    else await api('/api/expenses', { method: 'POST', body });
-    resetForm();
-    amountInput.focus();
-    showMsg(id !== null ? '수정되었습니다!' : '저장되었습니다!');
-    await loadList();
-  } catch (err) {
-    showMsg(err.message, true);
-    saveBtn.textContent = editingId !== null ? '수정하기' : '저장하기';
-  } finally {
-    saveBtn.disabled = false;
-  }
-});
-
-// ── 삭제 ─────────────────────────────────────────────
-
-async function removeItem(item, li) {
-  if (!confirm(`이 지출을 삭제할까요?\n\n${item.date} · ${catOf(item)} · ${item.description}\n${won(item.amount)}\n\n삭제하면 되돌릴 수 없어요.`)) return;
-  li.querySelectorAll('button').forEach(b => (b.disabled = true));
-  try {
-    await api(`/api/expenses/${item.id}`, { method: 'DELETE' });
-    if (editingId === item.id) resetForm();
-    showMsg('삭제되었습니다.');
-  } catch (err) {
-    showMsg(err.message, true);
-  }
-  await loadList(); // 성공·실패와 관계없이 서버 기준으로 목록 다시 불러오기
-}
-
-// ── 화면 그리기 ─────────────────────────────────────────
-
-function renderBreakdown(monthItems) {
-  const box = $('breakdown'), bar = $('bar'), legend = $('legend');
-  const total = sum(monthItems);
-  box.hidden = total === 0;
-  bar.innerHTML = legend.innerHTML = '';
-  if (!total) return;
-  const rows = CATEGORIES
-    .map(([name, color]) => ({ name, color, value: sum(monthItems.filter(i => catOf(i) === name)) }))
-    .filter(r => r.value > 0)
-    .sort((a, b) => b.value - a.value);
-  for (const r of rows) {
-    const pct = Math.round((r.value / total) * 100);
-    const seg = document.createElement('span');
-    seg.style.setProperty('--c', r.color);
-    seg.style.flex = r.value;
-    seg.title = `${r.name} ${won(r.value)} (${pct}%)`;
-    bar.appendChild(seg);
-    const item = document.createElement('div');
-    item.innerHTML = `<span class="dot" style="--c:${r.color}"></span>${r.name} <b>${won(r.value)}</b> ${pct}%`;
-    legend.appendChild(item);
-  }
-  bar.setAttribute('aria-label', '이번 달 카테고리별 지출: ' +
-    rows.map(r => `${r.name} ${Math.round((r.value / total) * 100)}%`).join(', '));
-}
-
-// 상단 요약은 검색 조건과 상관없이 항상 전체 기준
-function renderSummary(items) {
-  const monthItems = items.filter(i => i.date.startsWith(today().slice(0, 7)));
-  $('monthTotal').textContent = won(sum(monthItems));
-  $('todayTotal').textContent = won(sum(items.filter(i => i.date === today())));
-  $('monthCount').textContent = monthItems.length + '건';
-  renderBreakdown(monthItems);
-}
-
-function showEmpty(text) {
-  list.innerHTML = '';
-  const p = document.createElement('p');
-  p.className = 'empty';
-  p.textContent = text;
-  list.appendChild(p);
-}
-
-const currentFilter = () => ({ from: fFrom.value, to: fTo.value, category: fCat.value });
-const isFiltering = f => Boolean(f.from || f.to || f.category);
-
-function renderList(items, f) {
-  const filtering = isFiltering(f);
-  $('totalLabel').textContent = filtering ? '검색 결과' : '전체';
-  $('total').textContent = won(sum(items));
-  const info = $('resultInfo');
-  const badRange = f.from && f.to && f.from > f.to;
-  info.classList.toggle('warn', Boolean(badRange));
-  info.textContent = badRange ? '시작일이 종료일보다 늦어요.' : filtering ? `${items.length}건이 검색됐어요.` : '';
-
-  if (allItems.length === 0) return showEmpty('아직 저장된 지출이 없어요.');
-  if (items.length === 0) return showEmpty('조건에 맞는 지출이 없어요.');
-
-  // 서버가 최신 날짜순으로 보내 주므로 순서대로 날짜별로 묶기
-  const groups = new Map();
-  for (const i of items) groups.has(i.date) ? groups.get(i.date).push(i) : groups.set(i.date, [i]);
-
-  list.innerHTML = '';
-  groups.forEach((dayItems, date) => {
-    const head = document.createElement('div');
-    head.className = 'day-head';
-    head.innerHTML = `<strong>${dayLabel(date)}</strong><span>${won(sum(dayItems))}</span>`;
-    const ul = document.createElement('ul');
-    for (const item of dayItems) {
-      const li = document.createElement('li');
-      li.style.setProperty('--c', catColor[catOf(item)]); // 카드 왼쪽 색 띠
-      li.classList.toggle('editing', item.id === editingId);
-      li.innerHTML = `
-        <div class="info">
-          <span class="badge">${catOf(item)}</span>
-          <div class="desc"></div>
-        </div>
-        <div class="amount"></div>
-        <button class="edit" aria-label="수정" title="수정">✎</button>
-        <button class="del" aria-label="삭제" title="삭제">✕</button>`;
-      // 사용자 입력은 textContent로 넣어 HTML 삽입을 막음
-      li.querySelector('.desc').textContent = item.description ?? '';
-      li.querySelector('.amount').textContent = won(item.amount);
-      li.querySelector('.edit').addEventListener('click', () => startEdit(item));
-      li.querySelector('.del').addEventListener('click', () => removeItem(item, li));
-      ul.appendChild(li);
-    }
-    list.append(head, ul);
-  });
-}
-
-// 월별 합계: 카테고리 조건만 반영 (월을 누르면 그 달로 날짜 검색)
-function renderMonths(items, f) {
-  const box = $('months');
-  $('monthNote').textContent = f.category ? `${f.category} 기준` : '전체 카테고리';
-  box.innerHTML = '';
-  const rows = monthlyTotals(items);
-  if (rows.length === 0) {
-    box.innerHTML = '<p class="empty">표시할 데이터가 없어요.</p>';
+function renderCards(newIds = new Set()) {
+  const month = today().slice(0, 7);
+  $('monthTotal').textContent = won(items.filter(i => i.date.startsWith(month)).reduce((s, i) => s + Number(i.amount), 0));
+  cardsEl.innerHTML = '';
+  if (items.length === 0) {
+    const li = document.createElement('li');
+    li.className = 'cards-empty';
+    li.textContent = '아직 저장된 지출이 없어요. 아래에 말로 적어 보세요.';
+    cardsEl.appendChild(li);
     return;
   }
-  const max = Math.max(...rows.map(r => r.total));
-  for (const r of rows) {
-    const [y, m] = r.month.split('-');
-    const range = monthRange(r.month);
-    const active = f.from === range.from && f.to === range.to;
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'month-row' + (active ? ' active' : '');
-    btn.title = active ? '날짜 검색 해제' : `${y}년 ${Number(m)}월 내역만 보기`;
-    btn.setAttribute('aria-pressed', active);
-    btn.innerHTML = `
-      <span class="m-label">${y}년 ${Number(m)}월<small>${r.count}건</small></span>
-      <span class="m-track"><span class="m-fill" style="width:${((r.total / max) * 100).toFixed(1)}%"></span></span>
-      <span class="m-total">${won(r.total)}</span>`;
-    btn.addEventListener('click', () => {
-      fFrom.value = active ? '' : range.from;
-      fTo.value = active ? '' : range.to;
-      renderAll();
-    });
-    box.appendChild(btn);
+  for (const item of items) {
+    const li = document.createElement('li');
+    li.className = 'card' + (newIds.has(item.id) ? ' new' : '');
+    li.innerHTML = `
+      <div class="info"><div class="desc"></div><div class="sub"></div></div>
+      <div class="amount num"></div>
+      <button type="button" class="del" aria-label="삭제" title="삭제">✕</button>`;
+    // 사용자 입력은 textContent로 넣어 HTML 삽입을 막음
+    li.querySelector('.desc').textContent = item.description;
+    li.querySelector('.sub').textContent = `${dayLabel(item.date)} · ${item.category || '기타'}`;
+    li.querySelector('.amount').textContent = won(item.amount);
+    li.querySelector('.del').addEventListener('click', () => removeItem(item, li));
+    cardsEl.appendChild(li);
+  }
+  if (newIds.size) {
+    cardsEl.scrollTop = 0;
+    setTimeout(() => cardsEl.querySelectorAll('.card.new').forEach(c => c.classList.remove('new')), 2500);
   }
 }
 
-function renderAll() {
-  const f = currentFilter();
-  renderSummary(allItems);
-  renderList(filterItems(allItems, f), f);
-  renderMonths(filterItems(allItems, { category: f.category }), f);
-}
-
-// ── 불러오기 · 검색 · 백업 ─────────────────────────────
-
-async function loadList() {
-  refreshBtn.disabled = true;
-  refreshBtn.textContent = '불러오는 중…';
+async function loadList(newIds) {
   try {
-    allItems = await api('/api/expenses');
-    if (editingId !== null && !allItems.some(i => i.id === editingId)) resetForm(); // 수정 중 항목이 사라졌으면
-    renderAll();
+    items = await api('/api/expenses'); // 서버가 최신 날짜순으로 보내 줌
+    renderCards(newIds);
   } catch (err) {
-    showEmpty('목록을 불러오지 못했습니다: ' + err.message);
-  } finally {
-    refreshBtn.disabled = false;
-    refreshBtn.textContent = '새로고침';
+    cardsEl.innerHTML = '';
+    const li = document.createElement('li');
+    li.className = 'cards-empty';
+    li.textContent = '지출 내역을 불러오지 못했어요: ' + err.message;
+    cardsEl.appendChild(li);
   }
 }
 
-CATEGORY_NAMES.forEach(name => fCat.add(new Option(name, name)));
-[fFrom, fTo, fCat].forEach(el => {
-  el.addEventListener('input', renderAll);
-  el.addEventListener('change', renderAll);
-});
-$('fReset').addEventListener('click', () => {
-  fFrom.value = fTo.value = fCat.value = '';
-  renderAll();
+async function removeItem(item, li) {
+  if (!confirm(`이 지출을 삭제할까요?\n\n${item.date} · ${item.description}\n${won(item.amount)}`)) return;
+  li.querySelector('.del').disabled = true;
+  try {
+    await api(`/api/expenses/${item.id}`, { method: 'DELETE' });
+    showMsg('삭제했어요.');
+  } catch (err) {
+    showMsg(err.message, true);
+  }
+  await loadList();
+}
+
+$('toggleLedger').addEventListener('click', e => {
+  const collapsed = ledger.classList.toggle('collapsed');
+  e.currentTarget.textContent = collapsed ? '펼치기' : '접기';
+  e.currentTarget.setAttribute('aria-expanded', String(!collapsed));
 });
 
-csvBtn.addEventListener('click', async () => {
-  await loadList(); // 백업 직전에 최신 데이터로
-  if (allItems.length === 0) return showMsg('백업할 지출이 없어요.', true);
-  // ﻿(BOM)를 붙여야 엑셀에서 한글이 깨지지 않음
-  const blob = new Blob(['﻿' + toCSV(allItems)], { type: 'text/csv;charset=utf-8' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `가계부_백업_${today()}.csv`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  showMsg(`전체 ${allItems.length}건을 CSV 파일로 저장했어요.`);
-});
+// ── 대화 ─────────────────────────────────────────────
 
-refreshBtn.addEventListener('click', loadList);
+const storeKey = () => `chat:${currentUserId}`;
+function persist() {
+  try { sessionStorage.setItem(storeKey(), JSON.stringify(messages.slice(-MAX_KEEP))); } catch {}
+}
+function restore() {
+  try { messages = JSON.parse(sessionStorage.getItem(storeKey())) || []; } catch { messages = []; }
+  if (messages.length === 0) messages.push({ role: 'ai', text: GREETING, time: Date.now() });
+}
+
+function messageEl(m) {
+  const row = document.createElement('div');
+  row.className = `msg ${m.role}` + (m.error ? ' error' : '');
+  const stack = document.createElement('div');
+  stack.className = 'stack';
+  if (m.role === 'ai') {
+    const avatar = document.createElement('div');
+    avatar.className = 'avatar';
+    avatar.textContent = 'AI';
+    avatar.setAttribute('aria-hidden', 'true');
+    const name = document.createElement('div');
+    name.className = 'name';
+    name.textContent = '가계부 봇';
+    row.appendChild(avatar);
+    stack.appendChild(name);
+  }
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  bubble.textContent = m.text;
+  stack.appendChild(bubble);
+
+  if (m.saved?.length) {
+    const box = document.createElement('div');
+    box.className = 'saved';
+    const title = document.createElement('div');
+    title.className = 'saved-title';
+    title.textContent = `✓ ${m.saved.length}건 저장됨`;
+    box.appendChild(title);
+    for (const s of m.saved) {
+      const r = document.createElement('div');
+      r.className = 'saved-row';
+      const left = document.createElement('span');
+      left.textContent = `${dayLabel(s.date)} · ${s.description}`;
+      const right = document.createElement('span');
+      right.className = 'num';
+      right.textContent = won(s.amount);
+      r.append(left, right);
+      box.appendChild(r);
+    }
+    stack.appendChild(box);
+  }
+
+  const time = document.createElement('span');
+  time.className = 'time';
+  time.textContent = clock(m.time);
+  if (m.role === 'user') row.append(time, stack);
+  else row.append(stack, time);
+  return row;
+}
+
+const scrollToBottom = () => { chatEl.scrollTop = chatEl.scrollHeight; };
+
+function renderChat() {
+  chatEl.innerHTML = '';
+  messages.forEach(m => chatEl.appendChild(messageEl(m)));
+  suggest.hidden = messages.some(m => m.role === 'user');
+  scrollToBottom();
+}
+
+function addMessage(m) {
+  messages.push(m);
+  chatEl.appendChild(messageEl(m));
+  suggest.hidden = true;
+  persist();
+  scrollToBottom();
+}
+
+function showTyping() {
+  const row = document.createElement('div');
+  row.className = 'msg ai';
+  row.id = 'typing';
+  row.innerHTML = '<div class="avatar" aria-hidden="true">AI</div><div class="stack"><div class="bubble typing" aria-label="답변 작성 중"><i></i><i></i><i></i></div></div>';
+  chatEl.appendChild(row);
+  scrollToBottom();
+}
+
+async function send(text) {
+  text = text.trim();
+  if (!text || sending) return;
+  sending = true;
+  updateSendBtn();
+  // 이번 메시지 전까지의 대화만 AI에게 맥락으로 전달 (오류 메시지는 제외)
+  const history = messages.filter(m => !m.error).slice(-HISTORY_FOR_AI).map(({ role, text }) => ({ role, text }));
+  addMessage({ role: 'user', text, time: Date.now() });
+  msgInput.value = '';
+  autoGrow();
+  showTyping();
+  try {
+    const data = await api('/api/chat', { method: 'POST', body: JSON.stringify({ message: text, history, today: today() }) });
+    $('typing')?.remove();
+    addMessage({ role: 'ai', text: data.reply, time: Date.now(), saved: data.saved });
+    if (data.saved?.length) await loadList(new Set(data.saved.map(s => s.id)));
+  } catch (err) {
+    $('typing')?.remove();
+    addMessage({ role: 'ai', text: err.message || '문제가 생겼어요. 다시 시도해 주세요.', time: Date.now(), error: true });
+  } finally {
+    sending = false;
+    updateSendBtn();
+    msgInput.focus({ preventScroll: true });
+  }
+}
+
+function autoGrow() {
+  msgInput.style.height = 'auto';
+  msgInput.style.height = Math.min(msgInput.scrollHeight, 120) + 'px';
+}
+function updateSendBtn() { sendBtn.disabled = sending || !msgInput.value.trim(); }
+
+msgInput.addEventListener('input', () => { autoGrow(); updateSendBtn(); });
+msgInput.addEventListener('keydown', e => {
+  // 한글 입력 중(조합 중) Enter는 글자 확정이므로 전송하지 않음. Shift+Enter는 줄바꿈.
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
+    e.preventDefault();
+    send(msgInput.value);
+  }
+});
+composer.addEventListener('submit', e => { e.preventDefault(); send(msgInput.value); });
+suggest.addEventListener('click', e => { if (e.target.closest('button')) send(e.target.closest('button').textContent); });
 
 // ── 로그인 · 회원가입 · 로그아웃 ─────────────────────────
 
@@ -355,7 +273,6 @@ const authPw2 = $('authPw2');
 const authBtn = $('authBtn');
 const authMsg = $('authMsg');
 let authMode = 'login';
-let currentUserId = null;
 
 function setAuthMsg(text, isError = false) {
   authMsg.textContent = text;
@@ -418,31 +335,36 @@ authForm.addEventListener('submit', async e => {
 
 $('logoutBtn').addEventListener('click', async () => {
   $('logoutBtn').disabled = true;
+  try { sessionStorage.removeItem(storeKey()); } catch {}
   await supabase.auth.signOut();
   $('logoutBtn').disabled = false;
   setAuthMsg('로그아웃했어요.');
 });
 
+const appParts = [ledger, chatEl, composer];
+
 function showSignedIn(session) {
   $('userEmail').textContent = session.user.email;
   $('userBar').hidden = false;
   $('authCard').hidden = true;
-  $('app').hidden = false;
+  appParts.forEach(el => { el.hidden = false; });
   if (session.user.id !== currentUserId) { // 다른 계정으로 바뀌었을 때만 새로 불러옴 (토큰 갱신 때는 그대로)
     currentUserId = session.user.id;
-    resetForm();
-    fFrom.value = fTo.value = fCat.value = '';
+    restore();
+    renderChat();
     loadList();
   }
 }
 
 function showSignedOut() {
   currentUserId = null;
-  allItems = [];
-  editingId = null;
-  list.innerHTML = '';
+  items = [];
+  messages = [];
+  chatEl.innerHTML = '';
+  cardsEl.innerHTML = '';
   $('userBar').hidden = true;
-  $('app').hidden = true;
+  appParts.forEach(el => { el.hidden = true; });
+  suggest.hidden = true;
   $('authCard').hidden = false;
 }
 
@@ -464,5 +386,3 @@ supabase.auth.onAuthStateChange((event, session) => {
     if (/[?&#](code|error)/.test(location.href)) history.replaceState(null, '', location.pathname);
   }, 0);
 });
-
-dateInput.value = today();

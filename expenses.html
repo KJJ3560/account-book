@@ -2,9 +2,9 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="color-scheme" content="light dark">
-  <title>나의 AI 가계부 (DB)</title>
+  <title>AI 가계부 챗봇</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -18,10 +18,9 @@
       --text: #1d1d1f;
       --muted: #86868b;
       --bg: #ffffff;
-      --surface: #f5f5f7;       /* 카드 */
-      --field: #ebebee;         /* 입력칸 (카드보다 한 단계 진하게) */
+      --surface: #f5f5f7;
+      --field: #ebebee;
       --field-hover: #e3e3e7;
-      --track: #e5e5ea;
       --danger: #d70015;
       --radius: 14px;
       --num: 'Inter', 'Pretendard Variable', Pretendard, -apple-system, sans-serif;
@@ -37,7 +36,6 @@
         --surface: #1c1c1e;
         --field: #2c2c2e;
         --field-hover: #3a3a3c;
-        --track: #3a3a3c;
         --danger: #ff453a;
       }
     }
@@ -47,475 +45,290 @@
       font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
       color: var(--text);
       background: var(--bg);
-      min-height: 100vh;
-      line-height: 1.6;
+      line-height: 1.5;
       letter-spacing: -0.01em;
       -webkit-font-smoothing: antialiased;
     }
-    /* 금액·숫자는 고정폭 숫자 폰트 */
-    .stat .value, .amount-wrap input, li .amount, .m-total, .total strong, .legend b {
-      font-family: var(--num);
-      font-variant-numeric: tabular-nums;
-      letter-spacing: -0.02em;
+    button, textarea, input { font: inherit; color: inherit; }
+    button { touch-action: manipulation; }
+    [hidden] { display: none !important; }
+    .num { font-family: var(--num); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+
+    /* ── 전체 틀: 화면 높이에 꽉 차게 (위: 제목, 가운데: 내역+대화, 아래: 입력) ── */
+    .shell {
+      max-width: 640px; margin: 0 auto;
+      height: 100vh; height: 100dvh;
+      display: flex; flex-direction: column;
     }
+    .topbar {
+      flex: none;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: calc(16px + env(safe-area-inset-top)) 20px 12px;
+    }
+    .topbar h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.03em; }
+    .user-bar { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; color: var(--muted); }
+    .user-email { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ghost-btn {
+      flex: none; border: 0; border-radius: 999px; cursor: pointer;
+      background: var(--surface); padding: 7px 14px; font-size: 13px; font-weight: 500;
+      transition: background .15s;
+    }
+    .ghost-btn:hover { background: var(--field); }
+    button:disabled { opacity: .45; cursor: default; }
 
-    /* 상단 제목 */
-    header { max-width: 600px; margin: 0 auto; padding: 72px 24px 48px; }
-    header h1 { font-size: clamp(30px, 5vw, 40px); font-weight: 700; letter-spacing: -0.035em; line-height: 1.2; }
-    header p { margin-top: 8px; color: var(--muted); font-size: 16px; }
-
-    main { max-width: 600px; margin: 0 auto 96px; padding: 0 24px; }
-
+    /* ── 저장된 지출 카드 ── */
+    .ledger { flex: none; padding: 4px 20px 12px; }
+    .ledger-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+    .ledger-head h2 { font-size: 15px; font-weight: 600; }
+    .ledger-head .meta { display: flex; align-items: baseline; gap: 10px; font-size: 13px; color: var(--muted); }
+    .ledger-head .meta strong { color: var(--text); font-size: 15px; font-weight: 600; }
+    .link-btn { border: 0; background: none; color: var(--accent); font-size: 13px; font-weight: 500; cursor: pointer; padding: 4px 2px; }
+    .cards {
+      list-style: none;
+      display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px;
+      max-height: 30vh; max-height: 30dvh; overflow-y: auto; overscroll-behavior: contain;
+    }
+    .ledger.collapsed .cards { display: none; }
     .card {
-      background: var(--surface);
-      border-radius: var(--radius);
-      padding: 40px;
-      margin-bottom: 36px;
+      display: flex; align-items: center; gap: 12px;
+      padding: 12px 8px 12px 16px;
+      background: var(--surface); border-radius: 12px;
+      transition: background .3s;
     }
-    .card h2 { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; margin-bottom: 28px; }
+    .card.new { background: var(--accent-soft); }
+    .card .info { flex: 1; min-width: 0; }
+    .card .desc { font-size: 15px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .card .sub { font-size: 12px; color: var(--muted); margin-top: 1px; }
+    .card .amount { font-size: 16px; font-weight: 600; white-space: nowrap; }
+    .card .del {
+      flex: none; width: 36px; height: 36px; border: 0; border-radius: 8px;
+      background: none; color: var(--muted); font-size: 14px; cursor: pointer;
+      opacity: .6; transition: opacity .15s, background .15s;
+    }
+    .card .del:hover { opacity: 1; background: var(--field); }
+    .cards-empty { font-size: 14px; color: var(--muted); padding: 14px 16px; background: var(--surface); border-radius: 12px; }
 
-    /* 이번 달 요약: 큰 금액 하나 + 보조 지표 둘 */
-    .summary { display: grid; grid-template-columns: 1fr 1fr; gap: 32px 24px; }
-    .stat .label { font-size: 14px; color: var(--muted); margin-bottom: 4px; }
-    .stat .value { font-size: 24px; font-weight: 600; line-height: 1.2; }
-    .stat.main { grid-column: 1 / -1; }
-    .stat.main .value { font-size: clamp(44px, 10vw, 64px); font-weight: 700; letter-spacing: -0.045em; line-height: 1.05; }
+    /* ── 대화 영역 ── */
+    .chat {
+      flex: 1; min-height: 0;
+      overflow-y: auto; overscroll-behavior: contain;
+      padding: 16px 20px 8px;
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .msg { display: flex; align-items: flex-end; gap: 6px; max-width: 100%; }
+    .msg.user { justify-content: flex-end; }
+    .msg .stack { display: flex; flex-direction: column; gap: 6px; min-width: 0; max-width: 78%; }
+    .msg.user .stack { align-items: flex-end; }
+    .avatar {
+      flex: none; align-self: flex-start;
+      width: 32px; height: 32px; border-radius: 50%;
+      display: grid; place-items: center;
+      background: var(--text); color: var(--bg);
+      font-family: var(--num); font-size: 12px; font-weight: 700;
+    }
+    .name { font-size: 12px; color: var(--muted); margin-left: 2px; }
+    .bubble {
+      padding: 10px 14px;
+      font-size: 15px; line-height: 1.5;
+      white-space: pre-wrap; overflow-wrap: anywhere;
+      border-radius: 18px;
+    }
+    .msg.ai .bubble { background: var(--surface); border-top-left-radius: 6px; }
+    .msg.user .bubble { background: var(--accent); color: #fff; border-top-right-radius: 6px; }
+    .msg.ai.error .bubble { color: var(--danger); }
+    .time { flex: none; font-size: 11px; color: var(--muted); padding-bottom: 2px; }
 
-    /* 카테고리별 비율 */
-    .breakdown { grid-column: 1 / -1; padding-top: 4px; }
-    .breakdown[hidden] { display: none; }
-    .bar { display: flex; gap: 3px; height: 6px; border-radius: 999px; overflow: hidden; }
-    /* 여러 색 대신 강조색 하나를 진하기만 달리해 구분 (가장 큰 항목이 가장 진함) */
-    .bar span, .legend .dot { background: var(--accent); min-width: 3px; }
-    .bar span:nth-child(2), .legend div:nth-child(2) .dot { opacity: .7; }
-    .bar span:nth-child(3), .legend div:nth-child(3) .dot { opacity: .5; }
-    .bar span:nth-child(4), .legend div:nth-child(4) .dot { opacity: .36; }
-    .bar span:nth-child(n+5), .legend div:nth-child(n+5) .dot { opacity: .24; }
-    .legend { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 16px; font-size: 13px; color: var(--muted); }
-    .legend div { display: inline-flex; align-items: center; gap: 6px; }
-    .legend b { color: var(--text); font-weight: 500; }
+    /* AI가 저장한 지출 확인 표시 */
+    .saved { display: grid; gap: 4px; padding: 10px 14px; border-radius: 14px; background: var(--accent-soft); font-size: 13px; }
+    .saved-title { font-weight: 600; color: var(--accent); }
+    .saved-row { display: flex; justify-content: space-between; gap: 12px; }
+    .saved-row span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .saved-row .num { font-weight: 600; white-space: nowrap; }
 
-    /* 입력 폼 */
-    .field { margin-bottom: 24px; }
-    .field label, fieldset.field legend { display: block; font-size: 13px; font-weight: 500; color: var(--muted); margin-bottom: 8px; }
-    fieldset.field { border: 0; }
-    .field input, .field select {
-      width: 100%;
-      padding: 14px 16px;
-      border: 0;
-      border-radius: 10px;
-      font: inherit;
-      color: var(--text);
-      background-color: var(--field);
-      outline: none;
-      transition: background-color .15s, box-shadow .15s;
+    /* 입력 중 표시 */
+    .typing { display: inline-flex; gap: 4px; padding: 14px 16px; }
+    .typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); animation: blink 1.2s infinite; }
+    .typing i:nth-child(2) { animation-delay: .2s; }
+    .typing i:nth-child(3) { animation-delay: .4s; }
+    @keyframes blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { .typing i { animation: none; opacity: .6; } }
+
+    /* 추천 문장 */
+    .suggest { flex: none; display: flex; gap: 8px; overflow-x: auto; padding: 4px 20px 8px; scrollbar-width: none; }
+    .suggest::-webkit-scrollbar { display: none; }
+    .suggest button {
+      flex: none; border: 0; border-radius: 999px; cursor: pointer;
+      background: var(--surface); padding: 8px 14px; font-size: 13px; white-space: nowrap;
+      transition: background .15s;
+    }
+    .suggest button:hover { background: var(--field); }
+
+    /* ── 하단 입력창 ── */
+    .composer {
+      flex: none;
+      display: flex; align-items: flex-end; gap: 8px;
+      padding: 8px 16px calc(12px + env(safe-area-inset-bottom));
+      background: var(--bg);
+    }
+    .composer textarea {
+      flex: 1; min-width: 0;
+      resize: none; border: 0; outline: none;
+      max-height: 120px; padding: 11px 16px;
+      border-radius: 22px; background: var(--surface);
+      font-size: 16px; line-height: 1.4;   /* 16px 미만이면 iOS가 확대함 */
+      transition: background .15s, box-shadow .15s;
+    }
+    .composer textarea::placeholder { color: var(--muted); }
+    .composer textarea:focus { background: var(--field); }
+    .send-btn {
+      flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%;
+      display: grid; place-items: center; cursor: pointer;
+      background: var(--accent); color: #fff;
+      transition: background .15s, opacity .15s;
+    }
+    .send-btn:hover:not(:disabled) { background: var(--accent-hover); }
+    .send-btn svg { width: 20px; height: 20px; }
+
+    /* ── 로그인 · 회원가입 ── */
+    .auth-wrap { flex: 1; overflow-y: auto; padding: 24px 20px 48px; }
+    .auth-card { max-width: 400px; margin: 4vh auto 0; }
+    .auth-card .lead { color: var(--muted); font-size: 15px; margin-bottom: 28px; }
+    .tabs {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+      padding: 4px; margin-bottom: 28px;
+      background: var(--surface); border-radius: 10px;
+    }
+    .tabs button {
+      border: 0; border-radius: 7px; background: none; cursor: pointer;
+      padding: 9px; font-size: 14px; font-weight: 500; color: var(--muted);
+    }
+    .tabs button[aria-selected="true"] { background: var(--bg); color: var(--text); }
+    .field { margin-bottom: 20px; }
+    .field label { display: block; font-size: 13px; font-weight: 500; color: var(--muted); margin-bottom: 8px; }
+    .field input {
+      width: 100%; min-width: 0; padding: 14px 16px;
+      border: 0; border-radius: 10px; outline: none;
+      background: var(--surface); font-size: 16px;
+      transition: background .15s, box-shadow .15s;
       -webkit-appearance: none; appearance: none;
     }
-    .field select {
-      background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
-      background-position: calc(100% - 20px) 50%, calc(100% - 15px) 50%;
-      background-size: 5px 5px; background-repeat: no-repeat;
-      padding-right: 36px;
-    }
-    .field input:hover, .field select:hover { background-color: var(--field-hover); }
-    .field input:focus, .field select:focus { background-color: var(--bg); box-shadow: 0 0 0 2px var(--accent); }
-    .field input::placeholder { color: var(--muted); opacity: .7; }
-    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-
-    .amount-wrap { position: relative; }
-    .amount-wrap input { padding-right: 40px; text-align: right; font-size: 20px; font-weight: 600; }
-    .amount-wrap span { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); color: var(--muted); }
-
-    /* 카테고리 칩: 테두리 없이 면 색으로 */
-    .cats { display: flex; flex-wrap: wrap; gap: 8px; }
-    .field .chip {
-      position: relative;
-      display: inline-flex; align-items: center; gap: 7px;
-      margin: 0; padding: 8px 16px;
-      border-radius: 999px;
-      background: var(--field);
-      font-size: 14px; font-weight: 500; color: var(--text);
-      cursor: pointer; user-select: none;
-      transition: background .15s, color .15s;
-    }
-    .chip input { position: absolute; opacity: 0; pointer-events: none; }
-    .chip:hover { background: var(--field-hover); }
-    .chip:has(input:checked) { background: var(--text); color: var(--bg); }
-    .chip:has(input:focus-visible) { box-shadow: 0 0 0 2px var(--accent); }
-    .dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
-    .chip .dot { display: none; } /* 칩은 색 점 없이 글씨만 (선택된 칩은 진한 면으로 구분) */
-
-    /* 버튼: flat, hover 시 살짝 어둡게 */
-    .save-btn {
-      width: 100%;
-      margin-top: 8px;
-      padding: 15px;
-      border: 0;
-      border-radius: 10px;
-      background: var(--accent);
-      color: #fff;
-      font: inherit; font-size: 16px; font-weight: 600;
-      cursor: pointer;
+    .field input:focus { background: var(--bg); box-shadow: 0 0 0 2px var(--accent); }
+    .primary-btn {
+      width: 100%; min-height: 50px; border: 0; border-radius: 10px; cursor: pointer;
+      background: var(--accent); color: #fff; font-size: 16px; font-weight: 600;
       transition: background .15s;
     }
-    .save-btn:hover { background: var(--accent-hover); }
-    button:disabled { opacity: .5; cursor: wait; }
+    .primary-btn:hover:not(:disabled) { background: var(--accent-hover); }
+    .auth-hint { font-size: 13px; color: var(--muted); margin: -6px 0 16px; }
+    .auth-hint:empty { display: none; }
+    .auth-msg { min-height: 22px; margin-top: 16px; text-align: center; font-size: 14px; color: var(--muted); }
+    .auth-msg.error { color: var(--danger); }
 
-    .btns { display: flex; gap: 8px; margin-top: 8px; }
-    .btns .save-btn { margin-top: 0; flex: 1; }
-    .cancel-btn, .ghost-btn {
-      border: 0; border-radius: 10px;
-      background: var(--field); color: var(--text);
-      font: inherit; font-weight: 500; cursor: pointer;
-      transition: background .15s;
-    }
-    .cancel-btn { padding: 15px 22px; }
-    .cancel-btn:hover, .ghost-btn:hover { background: var(--field-hover); }
-    .cancel-btn[hidden] { display: none; }
-    .ghost-btn { font-size: 13px; padding: 7px 14px; white-space: nowrap; }
-
-    /* 알림 토스트 */
+    /* 알림 */
     .toast {
-      position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 10;
-      transform: translate(-50%, 12px);
-      max-width: calc(100% - 32px);
-      padding: 11px 20px; border-radius: 999px;
-      background: var(--text); color: var(--bg);
-      font-size: 14px; font-weight: 500;
-      opacity: 0; pointer-events: none;
-      transition: opacity .2s, transform .2s;
+      position: fixed; left: 50%; top: calc(16px + env(safe-area-inset-top)); z-index: 10;
+      transform: translate(-50%, -8px); max-width: calc(100% - 32px);
+      padding: 10px 18px; border-radius: 999px;
+      background: var(--text); color: var(--bg); font-size: 14px; font-weight: 500;
+      opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
     }
     .toast.show { opacity: 1; transform: translate(-50%, 0); }
     .toast.error { background: var(--danger); color: #fff; }
 
-    /* 검색 필터 */
-    .filters { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 10px; align-items: end; margin: 8px 0; }
-    .filters .field { margin: 0; }
-    .filters .field label { font-size: 12px; margin-bottom: 6px; }
-    .filters .field input, .filters .field select { padding: 10px 12px; font-size: 14px; }
-    .filters .field select { padding-right: 32px; }
-    .filters .ghost-btn { padding: 10px 14px; font-size: 14px; }
-    .result-info { min-height: 20px; font-size: 13px; color: var(--muted); }
-    .result-info.warn { color: var(--danger); }
-
-    /* 지출 내역 */
-    .list-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
-    .list-head h2 { margin-bottom: 0; }
-    .head-right { display: flex; align-items: center; gap: 8px; }
-    .total { font-size: 14px; color: var(--muted); margin-right: 8px; }
-    .total strong { color: var(--text); font-size: 20px; font-weight: 600; margin-left: 4px; }
-
-    .day-head {
-      display: flex; justify-content: space-between;
-      font-size: 13px; color: var(--muted);
-      padding: 28px 0 8px;
-    }
-    .day-head strong { font-weight: 500; color: var(--muted); }
-
-    /* 내역 행: 테두리 없이 여백으로 구분 */
-    ul { list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; } /* 긴 내용이 있어도 카드 너비를 넘지 않게 */
-    li {
-      display: flex; align-items: center; gap: 12px;
-      padding: 12px 8px 12px 14px;
-      border-radius: 10px;
-      transition: background .15s;
-    }
-    li:hover { background: var(--field); }
-    li .info { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
-    li .desc { order: -1; max-width: 100%; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    li .amount { font-size: 18px; font-weight: 600; white-space: nowrap; }
-    li .del, li .edit {
-      border: 0; background: none; color: var(--muted);
-      font-size: 15px; cursor: pointer; padding: 6px 8px; border-radius: 8px;
-      opacity: .5; transition: opacity .15s, background .15s, color .15s;
-    }
-    li:hover .del, li:hover .edit, li .del:focus-visible, li .edit:focus-visible { opacity: 1; }
-    li .edit { margin-left: -4px; }
-    li .edit:hover, li .del:hover { background: var(--field-hover); color: var(--text); }
-    li.editing { background: var(--accent-soft); }
-
-    /* 카테고리: 색 없이 회색 글씨만 */
-    .badge { font-size: 13px; color: var(--muted); }
-
-    .empty { text-align: center; color: var(--muted); padding: 40px 0 16px; font-size: 14px; }
-
-    /* 월별 합계 */
-    .month-row {
-      display: grid; grid-template-columns: 96px 1fr auto; align-items: center; gap: 16px;
-      width: 100%; padding: 12px 10px;
-      border: 0; border-radius: 10px; background: none;
-      color: var(--text); font: inherit; text-align: left; cursor: pointer;
-      transition: background .15s;
-    }
-    .month-row:hover { background: var(--field); }
-    .month-row.active { background: var(--accent-soft); }
-    .m-label { font-size: 14px; font-weight: 500; line-height: 1.3; }
-    .m-label small { display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
-    .m-track { height: 4px; background: var(--track); border-radius: 999px; overflow: hidden; }
-    .m-fill { display: block; height: 100%; background: var(--muted); border-radius: 999px; }
-    .month-row.active .m-fill { background: var(--accent); }
-    .m-total { font-weight: 600; white-space: nowrap; }
-
-    /* 로그인 사용자 표시 */
-    .user-bar {
-      display: flex; justify-content: flex-end; align-items: center; gap: 12px;
-      margin-bottom: 40px;
-      font-size: 14px; color: var(--muted);
-    }
-    .user-bar[hidden] { display: none; }
-    .user-email { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .logout-btn {
-      flex: none; border: 0; border-radius: 999px;
-      background: var(--surface); color: var(--text);
-      font: inherit; font-size: 13px; font-weight: 500;
-      padding: 6px 14px; cursor: pointer;
-      transition: background .15s;
-    }
-    .logout-btn:hover { background: var(--field); }
-
-    /* 로그인 · 회원가입 카드 */
-    .auth-card { max-width: 440px; margin-left: auto; margin-right: auto; }
-    .tabs {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
-      padding: 4px; margin-bottom: 32px;
-      background: var(--field); border-radius: 10px;
-    }
-    .tabs button {
-      border: 0; border-radius: 7px; background: none;
-      padding: 9px; font: inherit; font-size: 14px; font-weight: 500; color: var(--muted); cursor: pointer;
-    }
-    .tabs button[aria-selected="true"] { background: var(--bg); color: var(--text); }
-    .auth-hint { font-size: 13px; color: var(--muted); margin: -8px 0 16px; }
-    .auth-hint:empty { display: none; }
-    .auth-msg { min-height: 22px; margin-top: 16px; text-align: center; font-size: 14px; color: var(--muted); }
-    .auth-msg.error { color: var(--danger); }
-    .field[hidden] { display: none; }
-
-    button, .chip, select, input[type="date"] { touch-action: manipulation; }
-    /* 화면이 좁아져도 입력칸이 카드 밖으로 넘치지 않도록 (특히 날짜 칸) */
-    .field input, .field select { min-width: 0; max-width: 100%; }
-    input[type="date"] { display: block; min-height: 1.6em; }
-    input[type="date"]::-webkit-date-and-time-value { text-align: left; }
-    img, svg { max-width: 100%; height: auto; }
-
-    @media (hover: none) {
-      li .del, li .edit { opacity: 1; }
-    }
-
-    /* 터치 화면(휴대폰 가로, 태블릿 포함): 화면 너비와 관계없이 손가락으로 누르기 쉬운 크기 */
-    @media (pointer: coarse) {
-      .save-btn, .cancel-btn { min-height: 52px; }
-      .ghost-btn, .logout-btn, .tabs button { min-height: 44px; }
-      .field .chip { min-height: 44px; }
-      .field input, .field select,
-      .filters .field input, .filters .field select { min-height: 50px; font-size: max(16px, 1em); } /* 16px 미만이면 iOS가 확대함 */
-      li .del, li .edit { min-width: 44px; min-height: 44px; }
-      .month-row { min-height: 52px; }
-    }
-
-    /* ── 모바일 (600px 이하) ── */
+    /* ── 모바일 ── */
     @media (max-width: 600px) {
-      body { font-size: 17px; }
-      header { padding: 48px 20px 32px; }
-      header p { font-size: 15px; }
-      main { padding: 0 16px; }
-
-      .card { padding: 28px 20px; margin-bottom: 20px; }
-      .card h2 { margin-bottom: 24px; }
-
-      .stat .label { font-size: 15px; }
-      .stat .value { font-size: 22px; overflow-wrap: anywhere; }
-      .stat.main .value { font-size: clamp(38px, 12vw, 52px); }
-      .legend { font-size: 15px; gap: 10px 18px; }
-
-      /* 입력: 16px 이상(iOS 자동 확대 방지), 넉넉한 터치 영역과 간격 */
-      .row { grid-template-columns: 1fr; gap: 0; }
-      .field { margin-bottom: 30px; }
-      .field label, fieldset.field legend { font-size: 15px; margin-bottom: 10px; }
-      .field input, .field select { min-height: 56px; padding: 15px 16px; font-size: 18px; }
-      .amount-wrap input { font-size: 24px; padding-right: 46px; }
-      .amount-wrap span { font-size: 18px; }
-      .cats { gap: 10px; }
-      .field .chip { min-height: 48px; padding: 11px 18px; font-size: 16px; }
-
-      .btns { flex-direction: column-reverse; gap: 10px; margin-top: 12px; }
-      .save-btn { min-height: 58px; font-size: 18px; }
-      .cancel-btn { min-height: 54px; font-size: 17px; }
-
-      .list-head { flex-direction: column; align-items: stretch; gap: 16px; }
-      .head-right { flex-wrap: wrap; gap: 10px; }
-      .head-right .total { flex-basis: 100%; font-size: 16px; }
-      .total strong { font-size: 26px; }
-      .ghost-btn { flex: 1; min-height: 50px; font-size: 16px; }
-
-      .filters { grid-template-columns: 1fr 1fr; gap: 16px 12px; margin-top: 4px; }
-      .filters .field label { font-size: 14px; }
-      .filters .field input, .filters .field select { min-height: 52px; font-size: 16px; padding: 12px; }
-      .filters .field:nth-child(3), .filters .ghost-btn { grid-column: 1 / -1; }
-      .result-info { font-size: 15px; margin-top: 8px; }
-
-      .day-head { font-size: 15px; padding: 26px 4px 8px; }
-      li { padding: 14px 0 14px 10px; gap: 4px; }
-      li .desc, li .amount { font-size: 18px; }
-      /* 좁은 화면에서는 내용을 한 줄로 자르지 않고 두 줄까지 보여 줌 */
-      li .desc {
-        white-space: normal; overflow-wrap: anywhere; line-height: 1.35;
-        display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
-      }
-      .badge { font-size: 15px; }
-      li .del, li .edit { min-width: 48px; min-height: 48px; font-size: 19px; margin: 0; }
-      .empty { font-size: 17px; }
-
-      .month-row { grid-template-columns: 100px 1fr auto; gap: 12px; min-height: 60px; padding: 10px 8px; }
-      .m-label { font-size: 17px; white-space: nowrap; }
-      .m-label small { font-size: 14px; }
-      .m-total { font-size: 17px; }
-
-      .toast { font-size: 16px; padding: 14px 22px; }
-      .user-bar { margin-bottom: 28px; font-size: 15px; }
-      .logout-btn { min-height: 44px; padding: 8px 18px; font-size: 15px; }
-      .tabs button { min-height: 50px; font-size: 17px; }
-      .auth-hint, .auth-msg { font-size: 15px; }
+      .topbar { padding-left: 16px; padding-right: 16px; }
+      .topbar h1 { font-size: 19px; }
+      .user-email { display: none; }
+      .ghost-btn { min-height: 40px; padding: 8px 16px; font-size: 14px; }
+      .ledger { padding: 4px 16px 10px; }
+      .cards { max-height: 26vh; max-height: 26dvh; }
+      .card .desc { font-size: 16px; }
+      .card .amount { font-size: 17px; }
+      .card .del { width: 44px; height: 44px; }
+      .chat { padding: 12px 16px 8px; }
+      .msg .stack { max-width: 82%; }
+      .bubble { font-size: 16px; }
+      .suggest { padding: 4px 16px 8px; }
+      .suggest button { min-height: 40px; font-size: 14px; }
+      .composer { padding-left: 12px; padding-right: 12px; }
+      .send-btn { width: 46px; height: 46px; }
+      .tabs button { min-height: 46px; font-size: 16px; }
+      .field input { min-height: 52px; font-size: 17px; }
+      .primary-btn { min-height: 54px; font-size: 17px; }
     }
-
-    @media (max-width: 360px) {
-      header { padding: 40px 16px 28px; }
-      main { padding: 0 12px; }
-      .card { padding: 24px 16px; }
-      .month-row { grid-template-columns: 88px 1fr auto; gap: 8px; }
-      .m-label, .m-total { font-size: 16px; }
-      .head-right .ghost-btn { flex-basis: 100%; }
-      .filters { grid-template-columns: 1fr; } /* 아주 좁은 화면은 날짜 칸을 한 줄에 하나씩 */
-    }
+    @media (hover: none) { .card .del { opacity: 1; } }
   </style>
 </head>
 <body>
+  <div class="shell">
+    <header class="topbar">
+      <h1>AI 가계부 챗봇</h1>
+      <div class="user-bar" id="userBar" hidden>
+        <span class="user-email" id="userEmail"></span>
+        <button type="button" class="ghost-btn" id="logoutBtn">로그아웃</button>
+      </div>
+    </header>
 
-  <header>
-    <div class="user-bar" id="userBar" hidden>
-      <span class="user-email" id="userEmail"></span>
-      <button type="button" class="logout-btn" id="logoutBtn">로그아웃</button>
-    </div>
-    <h1>나의 AI 가계부</h1>
-    <p>지출을 기록하면 데이터베이스에 안전하게 저장됩니다</p>
-  </header>
-
-  <main>
     <!-- 로그인 · 회원가입 (로그아웃 상태에서만 보임) -->
-    <section class="card auth-card" id="authCard" hidden>
-      <div class="tabs" role="tablist" aria-label="로그인 또는 회원가입">
-        <button type="button" role="tab" id="tabLogin" aria-selected="true">로그인</button>
-        <button type="button" role="tab" id="tabSignup" aria-selected="false">회원가입</button>
-      </div>
-      <form id="authForm" novalidate>
-        <div class="field">
-          <label for="authEmail">이메일</label>
-          <input type="email" id="authEmail" autocomplete="email" inputmode="email" placeholder="you@example.com" required>
+    <div class="auth-wrap" id="authCard" hidden>
+      <section class="auth-card">
+        <p class="lead">말로 지출을 기록하는 가계부예요. 로그인하고 시작해 보세요.</p>
+        <div class="tabs" role="tablist" aria-label="로그인 또는 회원가입">
+          <button type="button" role="tab" id="tabLogin" aria-selected="true">로그인</button>
+          <button type="button" role="tab" id="tabSignup" aria-selected="false">회원가입</button>
         </div>
-        <div class="field">
-          <label for="authPw">비밀번호</label>
-          <input type="password" id="authPw" autocomplete="current-password" minlength="8" required>
-        </div>
-        <div class="field" id="pw2Field" hidden>
-          <label for="authPw2">비밀번호 확인</label>
-          <input type="password" id="authPw2" autocomplete="new-password" minlength="8">
-        </div>
-        <p class="auth-hint" id="authHint"></p>
-        <button type="submit" class="save-btn" id="authBtn">로그인</button>
-      </form>
-      <p class="auth-msg" id="authMsg" role="status" aria-live="polite"></p>
-    </section>
-
-    <!-- 가계부 본 화면 (로그인 상태에서만 보임) -->
-    <div id="app" hidden>
-    <!-- 이번 달 요약 -->
-    <section class="card summary">
-      <div class="stat main"><div class="label">이번 달 지출</div><div class="value" id="monthTotal">0원</div></div>
-      <div class="stat"><div class="label">오늘 지출</div><div class="value" id="todayTotal">0원</div></div>
-      <div class="stat"><div class="label">이번 달 건수</div><div class="value" id="monthCount">0건</div></div>
-      <div class="breakdown" id="breakdown" hidden>
-        <div class="bar" id="bar" role="img"></div>
-        <div class="legend" id="legend"></div>
-      </div>
-    </section>
-
-    <!-- 입력 창 -->
-    <section class="card">
-      <h2 id="formTitle">지출 입력</h2>
-      <form id="expenseForm">
-        <div class="row">
+        <form id="authForm" novalidate>
           <div class="field">
-            <label for="date">날짜</label>
-            <input type="date" id="date" required>
+            <label for="authEmail">이메일</label>
+            <input type="email" id="authEmail" autocomplete="email" inputmode="email" placeholder="you@example.com" required>
           </div>
           <div class="field">
-            <label for="amount">금액</label>
-            <div class="amount-wrap">
-              <input type="text" id="amount" inputmode="numeric" autocomplete="off" placeholder="0" required>
-              <span>원</span>
-            </div>
+            <label for="authPw">비밀번호</label>
+            <input type="password" id="authPw" autocomplete="current-password" minlength="8" required>
           </div>
-        </div>
-        <fieldset class="field">
-          <legend>카테고리</legend>
-          <div class="cats" id="cats"></div>
-        </fieldset>
-        <div class="field">
-          <label for="desc">내용</label>
-          <input type="text" id="desc" maxlength="200" placeholder="예) 점심 식사" required>
-        </div>
-        <div class="btns">
-          <button type="submit" class="save-btn" id="saveBtn">저장하기</button>
-          <button type="button" class="cancel-btn" id="cancelBtn" hidden>취소</button>
-        </div>
-      </form>
-    </section>
-
-    <!-- 저장된 내역 -->
-    <section class="card">
-      <div class="list-head">
-        <h2>지출 내역</h2>
-        <div class="head-right">
-          <div class="total"><span id="totalLabel">전체</span> <strong id="total">0원</strong></div>
-          <button type="button" class="ghost-btn" id="refreshBtn">새로고침</button>
-          <button type="button" class="ghost-btn" id="csvBtn" title="전체 내역을 CSV 파일로 내려받기">CSV 백업</button>
-        </div>
-      </div>
-
-      <!-- 날짜·카테고리 검색 -->
-      <div class="filters" role="search">
-        <div class="field">
-          <label for="fFrom">시작일</label>
-          <input type="date" id="fFrom">
-        </div>
-        <div class="field">
-          <label for="fTo">종료일</label>
-          <input type="date" id="fTo">
-        </div>
-        <div class="field">
-          <label for="fCat">카테고리</label>
-          <select id="fCat"><option value="">전체</option></select>
-        </div>
-        <button type="button" class="ghost-btn" id="fReset">초기화</button>
-      </div>
-      <p class="result-info" id="resultInfo" aria-live="polite"></p>
-
-      <div id="list"></div>
-    </section>
-
-    <!-- 월별 합계 -->
-    <section class="card">
-      <div class="list-head">
-        <h2>월별 합계</h2>
-        <div class="total" id="monthNote"></div>
-      </div>
-      <div id="months"></div>
-    </section>
+          <div class="field" id="pw2Field" hidden>
+            <label for="authPw2">비밀번호 확인</label>
+            <input type="password" id="authPw2" autocomplete="new-password" minlength="8">
+          </div>
+          <p class="auth-hint" id="authHint"></p>
+          <button type="submit" class="primary-btn" id="authBtn">로그인</button>
+        </form>
+        <p class="auth-msg" id="authMsg" role="status" aria-live="polite"></p>
+      </section>
     </div>
-  </main>
+
+    <!-- 챗봇 화면 (로그인 상태에서만 보임) -->
+    <section class="ledger" id="ledger" aria-labelledby="ledgerTitle" hidden>
+      <div class="ledger-head">
+        <h2 id="ledgerTitle">저장된 지출</h2>
+        <div class="meta">
+          <span>이번 달 <strong class="num" id="monthTotal">0원</strong></span>
+          <button type="button" class="link-btn" id="toggleLedger" aria-expanded="true" aria-controls="cards">접기</button>
+        </div>
+      </div>
+      <ul class="cards" id="cards"></ul>
+    </section>
+
+    <main class="chat" id="chat" aria-label="대화" aria-live="polite" hidden></main>
+
+    <div class="suggest" id="suggest" hidden>
+      <button type="button">점심 김치찌개 9000원</button>
+      <button type="button">어제 택시 12,500원</button>
+      <button type="button">커피 4500원, 편의점 3200원</button>
+      <button type="button">이번 달 얼마 썼어?</button>
+      <button type="button">카테고리별로 정리해 줘</button>
+    </div>
+
+    <form class="composer" id="composer" hidden>
+      <textarea id="msg" rows="1" maxlength="500" placeholder="예) 점심 김치찌개 9000원" aria-label="메시지" enterkeyhint="send"></textarea>
+      <button type="submit" class="send-btn" id="sendBtn" aria-label="보내기" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+      </button>
+    </form>
+  </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-
   <script type="module" src="/src/expenses.js"></script>
 </body>
 </html>
